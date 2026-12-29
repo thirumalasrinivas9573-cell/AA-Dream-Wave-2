@@ -4,6 +4,7 @@ const Roadmap = require('../models/Roadmap')
 const LibraryBook = require('../models/LibraryBook')
 const LibraryProgress = require('../models/LibraryProgress')
 const { openai, getModel } = require('../utils/openaiClient')
+const { callJsonWithRetry } = require('../utils/aiJson')
 const { validateRoadmapPayload, diffRoadmapAdaptation } = require('./roadmapValidator')
 const progressEngine = require('./progressEngine')
 
@@ -39,7 +40,7 @@ async function suggestGoal(userId, { ambition = '', category = 'Career' } = {}) 
   if (!text) throw Object.assign(new Error('Describe your ambition to get suggestions.'), { statusCode: 400 })
 
   const libraryBooks = await loadLibraryTitles(userId)
-  const completion = await openai.chat.completions.create({
+  const parsed = await callJsonWithRetry(openai, {
     model: getModel(),
     temperature: 0.65,
     max_tokens: 2200,
@@ -58,14 +59,7 @@ Mark resource source as dream_wave_library, external, or topic_suggestion.`,
         content: `Student ambition: "${text}". Preferred category: ${category}. Available library books: ${JSON.stringify(libraryBooks)}`,
       },
     ],
-  })
-
-  let parsed
-  try {
-    parsed = JSON.parse(completion.choices[0]?.message?.content || '{}')
-  } catch {
-    throw Object.assign(new Error('AI returned invalid goal suggestions.'), { statusCode: 502 })
-  }
+  }, { label: 'goalIntelligence.suggestGoal' })
 
   return {
     aiReady: true,
@@ -106,7 +100,7 @@ async function clarifyGoal({ ambition = '' } = {}) {
   const text = String(ambition || '').trim()
   if (!text) throw Object.assign(new Error('Enter a goal idea to clarify.'), { statusCode: 400 })
 
-  const completion = await openai.chat.completions.create({
+  const parsed = await callJsonWithRetry(openai, {
     model: getModel(),
     temperature: 0.6,
     max_tokens: 1200,
@@ -118,10 +112,9 @@ async function clarifyGoal({ ambition = '' } = {}) {
       },
       { role: 'user', content: `Clarify this broad goal idea: "${text}"` },
     ],
-  })
-  const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}')
+  }, { label: 'goalIntelligence.clarifyGoal' })
   return {
-    refinedGoals: (parsed.refefinedGoals || []).slice(0, 5),
+    refinedGoals: (parsed.refinedGoals || []).slice(0, 5),
     questions: (parsed.questions || []).slice(0, 4),
     confidence: 'ai_inference',
   }
@@ -203,7 +196,7 @@ async function suggestRoadmapAdaptation(userId, goalId) {
   if (!roadmap) throw Object.assign(new Error('Roadmap not found.'), { statusCode: 404 })
 
   const progress = await progressEngine.computeGoalProgress(goalId, userId)
-  const completion = await openai.chat.completions.create({
+  const parsed = await callJsonWithRetry(openai, {
     model: getModel(),
     temperature: 0.5,
     max_tokens: 1800,
@@ -218,9 +211,7 @@ async function suggestRoadmapAdaptation(userId, goalId) {
         content: `Goal: ${goal.title}. Progress: ${progress.percent}%. Deadline: ${goal.deadline || 'none'}. Current roadmap: ${JSON.stringify({ nextSteps: roadmap.data?.nextSteps, learningStages: roadmap.learningStages, milestones: goal.milestones?.map((m) => m.title) })}`,
       },
     ],
-  })
-
-  const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}')
+  }, { label: 'goalIntelligence.suggestRoadmapAdaptation' })
   const validated = validateRoadmapPayload({
     ...roadmap.data,
     nextSteps: parsed.nextSteps || roadmap.data?.nextSteps,
@@ -293,7 +284,7 @@ async function suggestTasks(userId, goalId, { stageTitle = '' } = {}) {
   const goal = await Goal.findOne({ _id: goalId, userId }).lean()
   if (!goal) throw Object.assign(new Error('Goal not found.'), { statusCode: 404 })
 
-  const completion = await openai.chat.completions.create({
+  const parsed = await callJsonWithRetry(openai, {
     model: getModel(),
     temperature: 0.55,
     max_tokens: 1200,
@@ -308,8 +299,7 @@ async function suggestTasks(userId, goalId, { stageTitle = '' } = {}) {
         content: `Suggest tasks for goal "${goal.title}"${stageTitle ? ` focusing on stage "${stageTitle}"` : ''}. Milestones: ${(goal.milestones || []).map((m) => m.title).join(', ')}`,
       },
     ],
-  })
-  const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}')
+  }, { label: 'goalIntelligence.suggestTasks' })
   return {
     tasks: (parsed.tasks || []).slice(0, 8).map((item) => ({
       title: String(item.title || '').slice(0, 160),

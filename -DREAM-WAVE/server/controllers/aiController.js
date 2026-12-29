@@ -1,5 +1,7 @@
 const Chat   = require('../models/Chat')
 const { openai, getModel } = require('../utils/openaiClient')
+const { callJsonWithRetry } = require('../utils/aiJson')
+const { sendAiError } = require('../utils/aiError')
 
 // ── V10 DEEP CONTENT SYSTEM PROMPT ────────────────────────────────────────────
 const SYSTEM = `You are Sage — a world-class AI mentor, career coach, teacher, research guide and productivity expert inside Dream Wave AI.
@@ -77,9 +79,7 @@ exports.chat = async (req, res) => {
 
     res.json({ success: true, reply })
   } catch (err) {
-    console.error('[aiController.chat]', err.message)
-    if (err.status === 429) return res.status(429).json({ success: false, message: 'AI rate limit. Please wait.' })
-    res.status(500).json({ success: false, message: 'AI error.', error: err.message })
+    return sendAiError(res, err, 'aiController.chat')
   }
 }
 
@@ -106,10 +106,11 @@ exports.goalPlan = async (req, res) => {
     const { title, category = 'Career' } = req.body
     if (!title?.trim()) return res.status(400).json({ success: false, message: 'title required' })
 
-    const completion = await openai.chat.completions.create({
+    const parsed = await callJsonWithRetry(openai, {
       model: getModel(),
       temperature: 0.7,
       max_tokens: 1500,
+      response_format: { type: 'json_object' },
       messages: [
         {
           role: 'system',
@@ -123,13 +124,14 @@ Each step must be 50-80 words. Be specific. Include what to do, how long it take
 Make each step specific, actionable, and 50-80 words long. Include timeline and expected outcome per step.`
         },
       ],
+    }, {
+      label: 'aiController.goalPlan',
+      validator: (obj) => Array.isArray(obj?.steps) && obj.steps.length > 0,
     })
 
-    let steps = []
-    try { steps = JSON.parse(completion.choices[0].message.content).steps || [] } catch { steps = [] }
-    res.json({ success: true, steps })
+    res.json({ success: true, steps: parsed.steps })
   } catch (err) {
-    res.status(500).json({ success: false, message: 'AI error.', error: err.message })
+    return sendAiError(res, err, 'aiController.goalPlan')
   }
 }
 
@@ -143,7 +145,7 @@ exports.daily = async (req, res) => {
       messages: [{ role: 'system', content: SYSTEM + ' Focus on daily habits, routines and wellbeing.' }, { role: 'user', content: message.trim() }],
     })
     res.json({ success: true, reply: completion.choices[0].message.content })
-  } catch (err) { res.status(500).json({ success: false, message: 'AI error.' }) }
+  } catch (err) { return sendAiError(res, err, 'aiController.daily') }
 }
 
 // ── POST /api/ai/report ───────────────────────────────────────────────────────
@@ -151,17 +153,19 @@ exports.report = async (req, res) => {
   try {
     const { topic } = req.body
     if (!topic?.trim()) return res.status(400).json({ success: false, message: 'topic required' })
-    const completion = await openai.chat.completions.create({
+    const report = await callJsonWithRetry(openai, {
       model: getModel(), temperature: 0.6, max_tokens: 1500,
+      response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: 'You are a research analyst. Return JSON: { "summary": "200-300 word summary", "insights": [{"label":"...","value":"..."}], "actions": ["specific actionable step 1","step 2","step 3","step 4","step 5"] }' },
         { role: 'user', content: `Detailed research report on: "${topic}"` },
       ],
+    }, {
+      label: 'aiController.report',
+      validator: (obj) => typeof obj?.summary === 'string' && obj.summary.trim().length > 0,
     })
-    let report = {}
-    try { report = JSON.parse(completion.choices[0].message.content) } catch { report = { summary: completion.choices[0].message.content, insights: [], actions: [] } }
     res.json({ success: true, report })
-  } catch (err) { res.status(500).json({ success: false, message: 'AI error.' }) }
+  } catch (err) { return sendAiError(res, err, 'aiController.report') }
 }
 
 // ── POST /api/ai/roadmap ──────────────────────────────────────────────────────
@@ -169,17 +173,19 @@ exports.roadmap = async (req, res) => {
   try {
     const { goal, currentLevel = 'beginner' } = req.body
     if (!goal?.trim()) return res.status(400).json({ success: false, message: 'goal required' })
-    const completion = await openai.chat.completions.create({
+    const parsed = await callJsonWithRetry(openai, {
       model: getModel(), temperature: 0.7, max_tokens: 2000,
+      response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: 'You are a career expert. Return JSON: { "phases": [{"title":"...","duration":"...","description":"100-150 word detailed description","steps":["specific step 1 (30-40 words)","step 2","step 3","step 4"]}] } — exactly 4 phases.' },
         { role: 'user', content: `4-phase learning roadmap for "${goal}" at ${currentLevel} level. Each phase description 100-150 words, each step 30-40 words.` },
       ],
+    }, {
+      label: 'aiController.roadmap',
+      validator: (obj) => Array.isArray(obj?.phases) && obj.phases.length > 0,
     })
-    let phases = []
-    try { phases = JSON.parse(completion.choices[0].message.content).phases || [] } catch { phases = [] }
-    res.json({ success: true, phases })
-  } catch (err) { res.status(500).json({ success: false, message: 'AI error.' }) }
+    res.json({ success: true, phases: parsed.phases })
+  } catch (err) { return sendAiError(res, err, 'aiController.roadmap') }
 }
 
 // ── POST /api/ai/books ────────────────────────────────────────────────────────
@@ -187,17 +193,19 @@ exports.books = async (req, res) => {
   try {
     const { topic } = req.body
     if (!topic?.trim()) return res.status(400).json({ success: false, message: 'topic required' })
-    const completion = await openai.chat.completions.create({
+    const parsed = await callJsonWithRetry(openai, {
       model: getModel(), temperature: 0.7, max_tokens: 1500,
+      response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: 'You are a book expert. Return JSON: { "books": [{"title":"exact title","author":"exact author","reason":"50-70 word explanation of why this book is essential","category":"...","level":"Beginner|Intermediate|Advanced"}] }' },
         { role: 'user', content: `8 essential books for "${topic}". Each reason must be 50-70 words explaining specific value.` },
       ],
+    }, {
+      label: 'aiController.books',
+      validator: (obj) => Array.isArray(obj?.books) && obj.books.length > 0,
     })
-    let books = []
-    try { books = JSON.parse(completion.choices[0].message.content).books || [] } catch { books = [] }
-    res.json({ success: true, books })
-  } catch (err) { res.status(500).json({ success: false, message: 'AI error.' }) }
+    res.json({ success: true, books: parsed.books })
+  } catch (err) { return sendAiError(res, err, 'aiController.books') }
 }
 
 // ── GET /api/ai/dashboard-stats ───────────────────────────────────────────────

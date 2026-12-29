@@ -1,7 +1,10 @@
 const express = require('express')
 const router = express.Router()
 const auth = require('../middleware/auth')
+const { requireRole } = require('../middleware/roleGuard')
 const planner = require('../controllers/plannerController')
+
+router.use(auth, requireRole('student'))
 
 router.get('/today', auth, planner.getToday)
 router.get('/week', auth, planner.getWeek)

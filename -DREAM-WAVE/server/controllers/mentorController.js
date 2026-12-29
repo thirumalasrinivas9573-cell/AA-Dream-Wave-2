@@ -2,6 +2,7 @@ const Chat = require('../models/Chat')
 const UserProfile = require('../models/UserProfile')
 const PlatformAnalytics = require('../models/PlatformAnalytics')
 const { openai, getModel } = require('../utils/openaiClient')
+const { sendAiError } = require('../utils/aiError')
 const { buildMentorContext } = require('../services/mentorContextEngine')
 const studentContextEngine = require('../services/studentContextEngine')
 const knowledgeGraphService = require('../services/knowledgeGraphService')
@@ -332,11 +333,9 @@ exports.mentorChat = async (req, res) => {
       suggestions: buildSuggestions(context, resolvedMentorMode),
     })
   } catch (error) {
-    console.error('[mentorController.mentorChat]', error.message)
     await trackUsage(req.user._id, { success: false, error: error.message }).catch(() => {})
-    if (error.statusCode === 404) return res.status(404).json({ success: false, message: error.message })
-    if (error.status === 429) return res.status(429).json({ success: false, message: 'AI rate limit. Please wait a moment.' })
-    return res.status(500).json({ success: false, message: 'Mentor is temporarily unavailable. Please try again.' })
+    if (error.statusCode === 404) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: error.message, retryable: false })
+    return sendAiError(res, error, 'mentorController.mentorChat')
   }
 }
 

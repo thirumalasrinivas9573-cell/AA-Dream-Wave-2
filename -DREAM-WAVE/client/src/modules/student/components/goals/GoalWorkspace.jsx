@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Dialog, EmptyState, FormField, LoadingState } from '@shared/components/ui'
+import { Button, Dialog, EmptyState, FormField, LoadingState, ProgressRing } from '@shared/components/ui'
 import goalIntelligenceService from '@shared/services/goalIntelligenceService'
 import { GoalResourcePanel } from '../../../digital-library/components/LibraryIntelligence'
 
@@ -541,10 +541,14 @@ export function GoalAnalytics({ analytics }) {
         </div>
       </article>
       <article className="goal-completion-ring">
-        <div style={{ '--goal-completion': `${analytics.completionPercentage || 0}%` }}>
-          <strong>{analytics.completionPercentage || 0}%</strong>
-          <span>complete</span>
-        </div>
+        <ProgressRing
+          value={analytics.completionPercentage || 0}
+          size={128}
+          strokeWidth={10}
+          sublabel="complete"
+          zeroHint="Log your first progress check-in"
+          ariaLabel={`Goal completion: ${analytics.completionPercentage || 0}% complete`}
+        />
         <p>{analytics.completed || 0} of {analytics.total || 0} goals completed</p>
       </article>
       <article className="goal-milestone-summary">

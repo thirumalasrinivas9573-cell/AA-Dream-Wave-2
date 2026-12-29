@@ -2,6 +2,7 @@ const { robustAiCall } = require('./openaiService')
 const { validateRoadmapPayload } = require('./roadmapValidator')
 const { getModel } = require('../utils/openaiClient')
 const { normalizeGoal, normalizeContext } = require('../utils/goalNormalizer')
+const { AiError } = require('../utils/aiError')
 
 function cleanList(values = [], limit = 8) {
   return [...new Set((values || []).map((item) => String(item || '').trim()).filter(Boolean))].slice(0, limit)
@@ -164,14 +165,16 @@ Requirements:
   const result = await robustAiCall([
     { role: 'system', content: ROADMAP_SYSTEM_PROMPT },
     { role: 'user', content: userPrompt },
-  ], getModel())
+  ], getModel(), { label: 'aiRoadmapService.generateRoadmap', maxTokens: 3500 })
 
   const deduped = dedupeRoadmapPayload(result)
   const validated = validateRoadmapPayload(deduped)
   if (!validated.valid) {
-    const err = new Error(`AI roadmap failed validation: ${validated.errors.join('; ')}`)
-    err.statusCode = 502
-    throw err
+    throw new AiError(`AI roadmap failed validation: ${validated.errors.join('; ')}`, {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    })
   }
 
   return {

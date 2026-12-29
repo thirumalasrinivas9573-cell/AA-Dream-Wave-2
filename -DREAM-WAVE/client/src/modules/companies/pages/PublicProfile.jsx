@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { companyApi, interactionApi } from '@shared/services/api'
 import { useAuth } from '@shared/context/AuthContext'
+import { EmptyState, ErrorState } from '@shared/components/ui'
 import PublicProfileActions from '@shared/components/portal/PublicProfileActions'
 import SeoHead from '../components/SeoHead'
 
@@ -11,6 +12,9 @@ export default function CompanyPublicProfile() {
   const { slug } = useParams()
   const { user } = useAuth()
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [error, setError] = useState('')
   const [insights, setInsights] = useState(null)
   const [tab, setTab] = useState('about')
   const [msg, setMsg] = useState('')
@@ -19,15 +23,37 @@ export default function CompanyPublicProfile() {
   const [selectedJob, setSelectedJob] = useState(null)
   const [selectedInt, setSelectedInt] = useState(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true)
+    setError('')
+    setNotFound(false)
     setData(null)
     companyApi.publicProfile(slug)
-      .then((r) => setData(r.data))
-      .catch(() => setData(null))
+      .then((r) => {
+        if (!r.data?.company) {
+          setNotFound(true)
+          setData(null)
+        } else {
+          setData(r.data)
+        }
+      })
+      .catch((err) => {
+        setData(null)
+        if (err?.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError(err?.userMessage || err?.response?.data?.message || 'Could not load company profile.')
+        }
+      })
+      .finally(() => setLoading(false))
     companyApi.publicInsights(slug)
       .then((r) => setInsights(r.data.insights))
       .catch(() => setInsights(null))
   }, [slug])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const track = (type, targetId) => {
     companyApi.publicTrack(slug, type, targetId).catch(() => {})
@@ -98,8 +124,32 @@ export default function CompanyPublicProfile() {
     } catch { /* ignore */ }
   }
 
-  if (!data) {
+  if (loading) {
     return <div style={{ padding: 40, color: '#64748B', minHeight: '60vh' }}>Loading company profile…</div>
+  }
+
+  if (notFound) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <EmptyState
+            title="Company not found"
+            message="We could not find a public company profile at this address."
+            action={<Link to="/companies" className="btn btn-primary">Browse Companies</Link>}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <ErrorState title="Unable to load company profile" message={error} onRetry={load} />
+        </div>
+      </div>
+    )
   }
 
   const c = data.company

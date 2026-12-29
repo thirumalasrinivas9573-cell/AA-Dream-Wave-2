@@ -15,8 +15,8 @@ class FallbackManager {
   constructor(registry, config = {}) {
     this._registry = registry
     this._logger = MJLogger.child('AI:Fallback')
-    this._primary = config.primaryProvider || 'openai'
-    this._fallback = config.fallbackProvider || 'gemini'
+    this._primary = config.primaryProvider || 'gemini'
+    this._fallback = config.fallbackProvider || 'groq'
     this._maxRetries = config.maxRetries ?? 2
     this._failures = []
   }

@@ -117,8 +117,8 @@ export default function Tasks() {
       }
       return current
     })
-    if (goalIdParam !== 'all' && !generateGoalId) {
-      setGenerateGoalId(goalIdParam)
+    if (goalIdParam !== 'all') {
+      setGenerateGoalId((prev) => prev || goalIdParam)
     }
   }, [searchParams])
 

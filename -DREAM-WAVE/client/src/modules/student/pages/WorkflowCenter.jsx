@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { agentApi } from '@shared/services/api'
-import { EmptyState, ErrorState, LoadingState } from '@shared/components/ui'
+import { Button, Dialog, EmptyState, ErrorState, LoadingState } from '@shared/components/ui'
 import StudentLayout from '../layouts/StudentLayout'
 import '../styles/workflow.css'
 
@@ -13,6 +13,8 @@ export default function WorkflowCenter() {
   const [message, setMessage] = useState('Prepare my Dream Wave project for the upcoming hackathon and create task for checklist')
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [overrideText, setOverrideText] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -166,8 +168,15 @@ export default function WorkflowCenter() {
                         onClick={() => act(agentApi.rejectWorkflow, { reason: 'User rejected' })}>
                         Reject
                       </button>
-                      <button type="button" className="px-3.5 py-1.5 text-xs font-semibold bg-surface hover:bg-surface-elevated text-content-muted border border-divider rounded-lg" disabled={busy}
-                        onClick={() => act(agentApi.editWorkflow, { userOverride: 'Do Task B first' })}>
+                      <button
+                        type="button"
+                        className="px-3.5 py-1.5 text-xs font-semibold bg-surface hover:bg-surface-elevated text-content-muted border border-divider rounded-lg"
+                        disabled={busy}
+                        onClick={() => {
+                          setOverrideText('')
+                          setEditOpen(true)
+                        }}
+                      >
                         Edit plan
                       </button>
                     </div>
@@ -201,6 +210,48 @@ export default function WorkflowCenter() {
           </section>
         </div>
       </div>
+
+      <Dialog
+        open={editOpen}
+        title="Edit workflow plan"
+        description="Provide instructions to adjust, reorder, or constrain the planned workflow steps."
+        onClose={() => setEditOpen(false)}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const trimmed = overrideText.trim()
+            if (!trimmed) return
+            await act(agentApi.editWorkflow, { userOverride: trimmed })
+            setEditOpen(false)
+            setOverrideText('')
+          }}
+          className="space-y-4 pt-2"
+        >
+          <div className="space-y-1">
+            <label htmlFor="wf-override-input" className="text-xs font-semibold text-content-heading block">
+              Plan adjustment instructions
+            </label>
+            <textarea
+              id="wf-override-input"
+              rows={3}
+              value={overrideText}
+              onChange={(e) => setOverrideText(e.target.value)}
+              placeholder="e.g. Prioritize the core checklist task first and skip optional subtasks…"
+              className="w-full p-3 rounded-xl bg-canvas border border-divider text-xs text-content-heading focus:outline-none focus:border-brand-primary"
+              autoFocus
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || !overrideText.trim()}>
+              {busy ? 'Updating…' : 'Apply changes'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </StudentLayout>
   )
 }

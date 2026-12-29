@@ -52,14 +52,14 @@ export default function AgentWorkspace() {
     loadMeta()
   }, [loadMeta])
 
-  const previewPlan = async () => {
+  const previewPlan = useCallback(async () => {
     try {
       const res = await agentApi.planSpecialists({ message })
       setPlanPreview(res.data?.data || res.data)
     } catch {
       setPlanPreview(null)
     }
-  }
+  }, [message])
 
   useEffect(() => {
     if (networkMode && message.trim()) {
@@ -68,7 +68,7 @@ export default function AgentWorkspace() {
     }
     setPlanPreview(null)
     return undefined
-  }, [message, networkMode])
+  }, [message, networkMode, previewPlan])
 
   const run = async () => {
     setLoading(true)

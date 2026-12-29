@@ -406,28 +406,6 @@ export const interactionApi = {
   applyAdmission: (id, data) => api.post(`/interaction/institutions/${id}/apply`, data),
 }
 
-export const researchApi = {
-  overview: () => api.get('/research/overview'),
-  projects: () => api.get('/research/projects'),
-  createProject: (data) => api.post('/research/projects', data),
-  project: (id) => api.get(`/research/projects/${id}`),
-  updateProject: (id, data) => api.put(`/research/projects/${id}`, data),
-  deleteProject: (id) => api.delete(`/research/projects/${id}`),
-  addSource: (id, data) => api.post(`/research/projects/${id}/sources`, data),
-  addNote: (id, data) => api.post(`/research/projects/${id}/notes`, data),
-  addClaim: (id, data) => api.post(`/research/projects/${id}/claims`, data),
-  acceptSuggestedClaim: (id, data) => api.post(`/research/projects/${id}/claims/accept-suggested`, data),
-  proposePlan: (id) => api.post(`/research/projects/${id}/plan/propose`),
-  applyPlan: (id, data) => api.post(`/research/projects/${id}/plan/apply`, data),
-  chat: (id, data) => api.post(`/research/projects/${id}/chat`, data),
-  synthesize: (id) => api.post(`/research/projects/${id}/synthesize`),
-  intelligence: (id) => api.get(`/research/projects/${id}/intelligence`),
-  knowledgeMap: (id) => api.get(`/research/projects/${id}/knowledge-map`),
-  compareSources: (id, data) => api.post(`/research/projects/${id}/compare-sources`, data),
-  refineQuestion: (id) => api.post(`/research/projects/${id}/refine-question`),
-  summarizeSource: (id, sourceId) => api.post(`/research/projects/${id}/sources/${sourceId}/summarize`),
-}
-
 export const researchWorkspaceApi = {
   list: (params) => api.get('/research/workspace', { params }),
   create: (data) => api.post('/research/workspace', data),

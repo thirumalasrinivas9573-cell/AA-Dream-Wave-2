@@ -5,13 +5,69 @@ import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 import { libraryApi } from '@shared/services/api'
 import { useAuth } from '@shared/context/AuthContext'
+import { ErrorState } from '@shared/components/ui'
 import { AnnotationPanel, ReaderToolbar, ThumbnailRail } from '../components/ReaderComponents'
 import { KnowledgeTools } from '../components/LibraryIntelligence'
 import ReadingAssistantPanel from '../components/ReadingAssistantPanel'
-import { LibraryState } from '../components/LibraryWorkspace'
 import '../styles/library.css'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
+
+const PDF_DOCUMENT_OPTIONS = {
+  cMapUrl: '/pdfjs/cmaps/',
+  cMapPacked: true,
+  standardFontDataUrl: '/pdfjs/standard_fonts/',
+}
+
+function classifyPdfError(err) {
+  const status = err?.response?.status
+  if (status === 404) {
+    return {
+      title: 'PDF not available',
+      message: "This book doesn't have a readable PDF yet.",
+      retryable: false,
+      showBackToBook: true,
+    }
+  }
+  if (status === 401) {
+    return {
+      title: 'Sign in required',
+      message: 'Please sign in to read this book.',
+      retryable: false,
+      showBackToBook: true,
+    }
+  }
+  if (status === 403) {
+    return {
+      title: 'Access restricted',
+      message: err?.response?.data?.message || 'You do not have permission to access this PDF.',
+      retryable: false,
+      showBackToBook: true,
+    }
+  }
+  if (status >= 500) {
+    return {
+      title: 'Server error',
+      message: 'The server encountered an error while loading this PDF. Please try again.',
+      retryable: true,
+      showBackToBook: true,
+    }
+  }
+  if (!err?.response && (err?.code === 'ERR_NETWORK' || /network|failed to fetch|ERR_NAME_NOT_RESOLVED/i.test(String(err?.message || '')))) {
+    return {
+      title: 'File host unreachable',
+      message: "Couldn't reach the file host.",
+      retryable: true,
+      showBackToBook: true,
+    }
+  }
+  return {
+    title: 'PDF could not be loaded',
+    message: err?.userMessage || err?.message || 'The PDF could not be loaded.',
+    retryable: true,
+    showBackToBook: true,
+  }
+}
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character])
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -37,7 +93,8 @@ export default function PdfReader() {
   const [draft, setDraft] = useState({ text: '', content: '', tags: '' })
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [errorInfo, setErrorInfo] = useState(null)
+  const [reloadTick, setReloadTick] = useState(0)
   const [indexing, setIndexing] = useState(false)
   const [showAssistant, setShowAssistant] = useState(false)
   const readerRef = useRef(null)
@@ -48,15 +105,24 @@ export default function PdfReader() {
 
   useEffect(() => {
     setLoading(true)
-    setError('')
+    setErrorInfo(null)
     const requests = [libraryApi.get(id)]
     if (user) requests.push(libraryApi.progress(id), libraryApi.annotations(id))
     Promise.allSettled(requests).then((results) => {
       if (results[0].status === 'rejected') {
-        setError(results[0].reason.userMessage || 'This book is unavailable.')
+        setErrorInfo(classifyPdfError(results[0].reason))
         return
       }
-      setBook(results[0].value.data.book)
+      const loadedBook = results[0].value.data.book
+      setBook(loadedBook)
+      if (!loadedBook?.pdfUrl || loadedBook?.license?.externalOnly) {
+        setErrorInfo({
+          title: 'PDF not available',
+          message: "This book doesn't have a readable PDF yet.",
+          retryable: false,
+          showBackToBook: true,
+        })
+      }
       if (results[1]?.status === 'fulfilled') {
         const nextProgress = results[1].value.data.progress
         setProgress(nextProgress)
@@ -66,12 +132,21 @@ export default function PdfReader() {
       }
       if (results[2]?.status === 'fulfilled') setAnnotations(results[2].value.data.items || [])
     }).finally(() => setLoading(false))
-  }, [id, user])
+  }, [id, user, reloadTick])
 
   useEffect(() => {
     if (!user) {
       setPdfUrl('')
-      setError('Sign in to access licensed reading content.')
+      setErrorInfo({
+        title: 'Sign in required',
+        message: 'Sign in to access licensed reading content.',
+        retryable: false,
+        showBackToBook: true,
+      })
+      return undefined
+    }
+    if (book && (!book.pdfUrl || book.license?.externalOnly)) {
+      setPdfUrl('')
       return undefined
     }
     let objectUrl = ''
@@ -83,13 +158,13 @@ export default function PdfReader() {
         setPdfUrl(objectUrl)
       })
       .catch((requestError) => {
-        if (!cancelled) setError(requestError.userMessage || 'The PDF could not be loaded.')
+        if (!cancelled) setErrorInfo(classifyPdfError(requestError))
       })
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id, user])
+  }, [id, user, book, reloadTick])
 
   const recordSession = useCallback(() => {
     if (!user) return
@@ -246,7 +321,35 @@ export default function PdfReader() {
   }, [annotations, page, search])
 
   if (loading) return <div className="library-module"><div className="library-shell"><div className="reader-loading" role="status">Preparing reader…</div></div></div>
-  if (error || !book) return <div className="library-module"><div className="library-shell"><LibraryState title="Reader unavailable" message={error || 'This legal source could not be loaded.'} action={<Link className="library-btn library-btn-secondary" to="/library">Back to library</Link>} /></div></div>
+  if (errorInfo || !book) {
+    const info = errorInfo || {
+      title: 'PDF not available',
+      message: "This book doesn't have a readable PDF yet.",
+      retryable: false,
+      showBackToBook: true,
+    }
+    return (
+      <div className="library-module">
+        <div className="library-shell" style={{ paddingTop: 24, paddingBottom: 24 }}>
+          <ErrorState
+            title={info.title}
+            message={info.message}
+            onRetry={info.retryable ? () => { setErrorInfo(null); setReloadTick((n) => n + 1) } : undefined}
+          />
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 14 }}>
+            {info.showBackToBook && (
+              <Link className="library-btn library-btn-secondary" to={fromStudent ? '/student/books' : `/library/books/${id}`}>
+                Back to book
+              </Link>
+            )}
+            <Link className="library-btn library-btn-secondary" to="/library">
+              Back to library
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={`library-module library-reader ${dark ? 'is-dark' : ''}`} ref={readerRef}>
@@ -298,12 +401,13 @@ export default function PdfReader() {
         <main className="reader-document" aria-label={`PDF reader for ${book.title}`}>
           <Document
             file={pdfUrl}
+            options={PDF_DOCUMENT_OPTIONS}
             onLoadSuccess={(document) => {
               setPdf(document)
               setPages(document.numPages)
               if (pageRef.current > document.numPages) goPage(document.numPages)
             }}
-            onLoadError={(loadError) => setError(loadError.message || 'PDF could not be loaded.')}
+            onLoadError={(loadError) => setErrorInfo(classifyPdfError(loadError))}
             loading={<div className="reader-loading">Loading optimized PDF…</div>}
             error={<div className="reader-pdf-error"><h2>PDF preview unavailable</h2><p>The legal source may block embedded viewing.</p>{book.license?.sourceUrl && <a href={book.license.sourceUrl} target="_blank" rel="noreferrer" className="library-btn library-btn-primary">Open legal source</a>}</div>}
           >

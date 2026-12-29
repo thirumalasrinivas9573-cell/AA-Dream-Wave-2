@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import StudentLayout from '../layouts/StudentLayout'
+import { ErrorState } from '@shared/components/ui'
 import { useAuth } from '@shared/context/AuthContext'
 import MessageRenderer from '../components/MessageRenderer'
 import AIOrb from '@shared/components/animations/AIOrb'
@@ -47,15 +48,30 @@ const MENTOR_NAMES = { general: 'Sage', hindu: 'Arjuna', christian: 'Grace', mus
 
 export default function Mentor() {
   const { user } = useAuth()
-  const [faithMode, setFaithMode] = useState('general')
-  const [mentorMode, setMentorMode] = useState('general')
-  const [input, setInput] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [faithMode, setFaithMode] = useState(() => {
+    const initialMode = searchParams.get('mode') || ''
+    return FAITH_MODES.some((item) => item.id === initialMode) ? initialMode : 'general'
+  })
+  const [mentorMode, setMentorMode] = useState(() => {
+    const initialMode = searchParams.get('mode') || ''
+    return MENTOR_MODES.some((item) => item.id === initialMode) ? initialMode : 'general'
+  })
+  const [input, setInput] = useState(() => (!searchParams.get('action') && searchParams.get('q')) || '')
   const [search, setSearch] = useState('')
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
+  const handledParamsRef = useRef('')
 
   const mentor = useMentor({ faithMode, mentorMode })
-  const currentFaith = FAITH_MODES.find((item) => item.id === faithMode) || FAITH_MODES[0]
+  const {
+    activeId: mentorActiveId,
+    bootLoading: mentorBootLoading,
+    messages: mentorMessages,
+    setMessages: setMentorMessages,
+    sendMessage: sendMentorMessage,
+    depth: mentorDepth,
+  } = mentor
   const mentorName = MENTOR_NAMES[faithMode]
 
   const welcomeFor = useCallback(
@@ -77,10 +93,62 @@ export default function Mentor() {
   }, [mentor.messages, mentor.loading])
 
   useEffect(() => {
-    if (!mentor.activeId && !mentor.bootLoading && mentor.messages.length === 0) {
-      mentor.setMessages([welcomeFor(faithMode)])
+    if (!mentorActiveId && !mentorBootLoading && mentorMessages.length === 0) {
+      setMentorMessages([welcomeFor(faithMode)])
     }
-  }, [faithMode, mentor.activeId, mentor.bootLoading, mentor.messages.length, mentor.setMessages, welcomeFor, mentor])
+  }, [faithMode, mentorActiveId, mentorBootLoading, mentorMessages.length, setMentorMessages, welcomeFor])
+
+  useEffect(() => {
+    if (mentorBootLoading) return
+    const qParam = (searchParams.get('q') || '').trim()
+    const actionParam = (searchParams.get('action') || '').trim()
+    const modeParam = (searchParams.get('mode') || '').trim()
+    if (!qParam && !actionParam && !modeParam) return
+
+    const paramSignature = `${modeParam}|${actionParam}|${qParam}`
+    if (handledParamsRef.current === paramSignature) return
+    handledParamsRef.current = paramSignature
+
+    let resolvedFaith = faithMode
+    let resolvedMentorMode = mentorMode
+    if (modeParam) {
+      if (MENTOR_MODES.some((item) => item.id === modeParam)) {
+        resolvedMentorMode = modeParam
+        setMentorMode(modeParam)
+      }
+      if (FAITH_MODES.some((item) => item.id === modeParam)) {
+        resolvedFaith = modeParam
+        setFaithMode(modeParam)
+      }
+    }
+
+    const matchedQuickAction = actionParam ? QUICK_ACTIONS.find((item) => item.id === actionParam) : null
+    const triggerText = actionParam ? (qParam || matchedQuickAction?.message || '') : ''
+
+    if (triggerText) {
+      setInput('')
+      sendMentorMessage({
+        message: triggerText,
+        action: actionParam,
+        faith: resolvedFaith,
+        mode: resolvedMentorMode,
+        explanationDepth: mentorDepth,
+      })
+    } else if (qParam) {
+      setInput(qParam)
+      inputRef.current?.focus()
+    }
+
+    setSearchParams({}, { replace: true })
+  }, [
+    faithMode,
+    mentorBootLoading,
+    mentorDepth,
+    mentorMode,
+    searchParams,
+    sendMentorMessage,
+    setSearchParams,
+  ])
 
   const filteredConversations = mentor.conversations.filter((item) => {
     if (!search.trim()) return true
@@ -147,7 +215,7 @@ export default function Mentor() {
                 onClick={() => setFaithMode(item.id)}
                 className={`p-3.5 rounded-stitch text-left transition-all border cursor-pointer ${
                   isActive
-                    ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-xs'
+                    ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm'
                     : 'bg-surface border-divider text-content-muted hover:border-brand-primary hover:text-content-heading'
                 }`}
               >
@@ -172,7 +240,7 @@ export default function Mentor() {
                 onClick={() => setMentorMode(item.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-brand-primary text-white shadow-xs'
+                    ? 'bg-brand-primary text-white shadow-sm'
                     : 'bg-surface border border-divider text-content-muted hover:text-content-heading hover:bg-surface-elevated'
                 }`}
               >
@@ -183,15 +251,23 @@ export default function Mentor() {
         </div>
 
         {mentor.error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-semibold">
-            {mentor.error}
-          </div>
+          <ErrorState
+            title={
+              mentor.errorCode === 'RATE_LIMITED'
+                ? 'AI rate limit reached'
+                : mentor.errorCode === 'AI_UNAVAILABLE' || mentor.errorCode === 'AI_TIMEOUT'
+                  ? 'AI Mentor temporarily unavailable'
+                  : 'Mentor request failed'
+            }
+            message={mentor.error}
+            onRetry={mentor.retryLastMessage}
+          />
         )}
 
         {/* Multi-Pane Chat Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
           {/* Left History Sidebar (1 col on desktop, hidden or stacked) */}
-          <aside className="p-4 rounded-stitch bg-surface border border-divider shadow-xs space-y-3 lg:col-span-1">
+          <aside className="p-4 rounded-stitch bg-surface border border-divider shadow-sm space-y-3 lg:col-span-1">
             <div className="flex items-center justify-between">
               <h3 className="font-heading font-bold text-xs text-content-heading uppercase tracking-wider">
                 Conversations
@@ -243,7 +319,7 @@ export default function Mentor() {
           </aside>
 
           {/* Central Chat View (2 cols on desktop) */}
-          <section className="p-4 md:p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4 lg:col-span-2 flex flex-col min-h-[500px]">
+          <section className="p-4 md:p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4 lg:col-span-2 flex flex-col min-h-[500px]">
             {/* Chat Room Header */}
             <div className="flex items-center justify-between pb-3 border-b border-divider">
               <div className="flex items-center gap-3">
@@ -293,8 +369,8 @@ export default function Mentor() {
                     <div
                       className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed ${
                         message.role === 'user'
-                          ? 'bg-brand-primary text-white shadow-xs'
-                          : 'bg-canvas border border-divider text-content-heading shadow-xs'
+                          ? 'bg-brand-primary text-white shadow-sm'
+                          : 'bg-canvas border border-divider text-content-heading shadow-sm'
                       }`}
                     >
                       {message.role === 'user' ? (
@@ -336,7 +412,7 @@ export default function Mentor() {
 
           {/* Right Tools & Action Panel (1 col) */}
           <aside className="space-y-4 lg:col-span-1">
-            <div className="p-4 rounded-stitch bg-surface border border-divider shadow-xs space-y-3">
+            <div className="p-4 rounded-stitch bg-surface border border-divider shadow-sm space-y-3">
               <h3 className="font-heading font-bold text-xs text-content-heading uppercase tracking-wider">
                 Quick Actions
               </h3>
@@ -354,7 +430,7 @@ export default function Mentor() {
               </div>
             </div>
 
-            <div className="p-4 rounded-stitch bg-surface border border-divider shadow-xs space-y-3">
+            <div className="p-4 rounded-stitch bg-surface border border-divider shadow-sm space-y-3">
               <h3 className="font-heading font-bold text-xs text-content-heading uppercase tracking-wider">
                 Suggested Prompts
               </h3>

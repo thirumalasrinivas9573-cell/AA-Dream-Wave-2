@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import StudentLayout from '../layouts/StudentLayout'
 import researchService from '@shared/services/researchService'
-import { usePdfExport, DownloadPdfButton } from '@shared/pdf'
+import { usePdfExport } from '@shared/hooks/usePdfExport'
+import { DownloadPdfButton } from '@shared/components/DownloadPdfButton'
 import { EmptyState, ErrorState, LoadingState } from '@shared/components/ui'
 
 export default function Reports() {
@@ -80,6 +81,16 @@ export default function Reports() {
       return <ReportPdf workspace={selected} report={selectedReport} options={options} />
     }
     exportPdf(docBuilder, fileName)
+  }
+
+  const handleExportCsv = async () => {
+    if (!selected?._id || !selectedReport?.reportId) return
+    setPdfError('')
+    try {
+      await researchService.downloadReportCsv(selected._id, selectedReport.reportId, selectedReport.title || selected.title)
+    } catch (err) {
+      setPdfError(err.userMessage || err.response?.data?.message || err.message || 'Failed to export report CSV.')
+    }
   }
 
   return (
@@ -164,7 +175,7 @@ export default function Reports() {
                         disabled={!hasSections}
                         disabledReason="This report has no sections to export."
                       />
-                      <a className="btn btn-secondary btn-sm" href={`/api/research/workspace/${selected._id}/reports/${selectedReport.reportId}/export`} target="_blank" rel="noreferrer">Export CSV</a>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>Export CSV</button>
                       <Link className="btn btn-ghost btn-sm" to={`/student/research/${selected._id}`}>Open workspace</Link>
                     </div>
                   </div>

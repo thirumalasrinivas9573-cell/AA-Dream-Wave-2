@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { libraryApi } from '@shared/services/api'
+import { EmptyState, ErrorState } from '@shared/components/ui'
 import BookCard from '../components/BookCard'
 import LibrarySeo from '../components/LibrarySeo'
 import '../styles/library.css'
@@ -8,13 +9,65 @@ import '../styles/library.css'
 export default function CollectionDetail() {
   const { id } = useParams()
   const [item, setItem] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [error, setError] = useState('')
 
-  useEffect(() => {
-    libraryApi.collection(id).then((r) => setItem(r.data.item)).catch(() => setItem(null))
+  const load = useCallback(() => {
+    setLoading(true)
+    setError('')
+    setNotFound(false)
+    libraryApi
+      .collection(id)
+      .then((r) => {
+        if (!r.data?.item) {
+          setNotFound(true)
+          setItem(null)
+        } else {
+          setItem(r.data.item)
+        }
+      })
+      .catch((err) => {
+        setItem(null)
+        if (err?.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError(err?.userMessage || err?.response?.data?.message || 'Could not load collection.')
+        }
+      })
+      .finally(() => setLoading(false))
   }, [id])
 
-  if (!item) {
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (loading) {
     return <div className="library-module"><div className="library-shell"><p style={{ color: 'var(--lib-muted)' }}>Loading collection…</p></div></div>
+  }
+
+  if (notFound) {
+    return (
+      <div className="library-module">
+        <div className="library-shell">
+          <EmptyState
+            title="Collection not found"
+            message="This library collection does not exist or is no longer public."
+            action={<Link to="/library" className="btn btn-primary">Back to Knowledge Center</Link>}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !item) {
+    return (
+      <div className="library-module">
+        <div className="library-shell">
+          <ErrorState title="Unable to load collection" message={error} onRetry={load} />
+        </div>
+      </div>
+    )
   }
 
   return (

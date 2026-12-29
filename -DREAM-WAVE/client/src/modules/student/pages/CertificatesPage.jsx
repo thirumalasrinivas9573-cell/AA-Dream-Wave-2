@@ -73,7 +73,7 @@ export default function CertificatesPage() {
         </header>
 
         {/* Toolbar: Search & Filter */}
-        <div className="p-4 rounded-stitch bg-surface border border-divider shadow-xs flex flex-wrap md:flex-nowrap items-center gap-3">
+        <div className="p-4 rounded-stitch bg-surface border border-divider shadow-sm flex flex-wrap md:flex-nowrap items-center gap-3">
           <div className="relative flex-1 min-w-[200px]">
             <span className="material-symbols-outlined absolute left-3.5 top-2.5 text-[18px] text-content-muted">
               search
@@ -104,7 +104,7 @@ export default function CertificatesPage() {
         </div>
 
         {/* Credential Gallery */}
-        <div className="rounded-stitch bg-surface border border-divider p-6 shadow-xs">
+        <div className="rounded-stitch bg-surface border border-divider p-6 shadow-sm">
           <CredentialGallery
             credentials={profile.credentials || []}
             query={query}

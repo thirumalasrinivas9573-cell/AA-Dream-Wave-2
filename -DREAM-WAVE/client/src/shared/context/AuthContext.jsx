@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import api, { authApi } from '../services/api'
 import { clearSelectedPortal, PORTAL_DASHBOARD } from '../auth/portalSession'
 
@@ -73,7 +73,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('dw:session-expired', handleExpired)
   }, [clearLocalSession])
 
-  const login = async (emailOrPhone, password, portal, options = {}) => {
+  const login = useCallback(async (emailOrPhone, password, portal, options = {}) => {
     const body = {
       identifier: emailOrPhone,
       email: String(emailOrPhone || '').includes('@') ? emailOrPhone : undefined,
@@ -93,17 +93,17 @@ export function AuthProvider({ children }) {
       )
     }
     return data
-  }
+  }, [persistSession])
 
-  const verifyLoginEmailOtp = async (challengeToken, otp, rememberEmail, remember = true, portal = null) => {
+  const verifyLoginEmailOtp = useCallback(async (challengeToken, otp, rememberEmail, remember = true, portal = null) => {
     const body = { challengeToken, otp, remember }
     if (portal) body.portal = portal
     const { data } = await authApi.verifyLoginEmailOtp(body)
     persistSession(data.token || data.accessToken, data.user, rememberEmail)
     return data
-  }
+  }, [persistSession])
 
-  const verifyPhoneOtp = async (payload, rememberEmail, remember = true, portal = null) => {
+  const verifyPhoneOtp = useCallback(async (payload, rememberEmail, remember = true, portal = null) => {
     const body = { ...payload, remember }
     if (portal) body.portal = portal
     const { data } = await authApi.verifyPhoneOtp(body)
@@ -111,13 +111,13 @@ export function AuthProvider({ children }) {
       persistSession(data.token || data.accessToken, data.user, rememberEmail)
     }
     return data
-  }
+  }, [persistSession])
 
   /**
    * Enter a portal dashboard by explicit path or authenticated role.
    * Never falls back to student when role/path is institution or company.
    */
-  const goToPortal = (userOrRole, portalDashboardPath) => {
+  const goToPortal = useCallback((userOrRole, portalDashboardPath) => {
     if (portalDashboardPath) {
       window.location.assign(portalDashboardPath)
       return
@@ -129,47 +129,67 @@ export function AuthProvider({ children }) {
       return
     }
     window.location.assign(dest)
-  }
+  }, [])
 
-  const signup = async (name, email, password) => {
+  const signup = useCallback(async (name, email, password) => {
     const { data } = await api.post('/auth/signup', { name, email, password })
     return data
-  }
+  }, [])
 
-  const logout = async (allSessions = false) => {
+  const logout = useCallback(async (allSessions = false) => {
     try {
       if (allSessions) await authApi.logoutAll()
       else await authApi.logout()
     } catch { /* ignore */ }
     clearLocalSession()
     clearSelectedPortal()
-  }
+  }, [clearLocalSession])
 
-  const updateUser = (updates) => setUser(prev => normalizeUser({ ...prev, ...updates }))
-  const rememberedEmail = () => localStorage.getItem(REMEMBER_KEY) || ''
+  const updateUser = useCallback((updates) => setUser(prev => normalizeUser({ ...prev, ...updates })), [])
+  const rememberedEmail = useCallback(() => localStorage.getItem(REMEMBER_KEY) || '', [])
 
-  const listSessions = () => authApi.listSessions()
-  const revokeSession = (id) => authApi.revokeSession(id)
-  const revokeAllSessions = () => authApi.revokeAllSessions()
+  const listSessions = useCallback(() => authApi.listSessions(), [])
+  const revokeSession = useCallback((id) => authApi.revokeSession(id), [])
+  const revokeAllSessions = useCallback(() => authApi.revokeAllSessions(), [])
+
+  const isAuthenticated = Boolean(user && localStorage.getItem('token'))
+
+  const contextValue = useMemo(() => ({
+    user,
+    loading,
+    isAuthenticated,
+    login,
+    signup,
+    logout,
+    updateUser,
+    applySession: persistSession,
+    verifyLoginEmailOtp,
+    verifyPhoneOtp,
+    goToPortal,
+    rememberedEmail,
+    listSessions,
+    revokeSession,
+    revokeAllSessions,
+  }), [
+    user,
+    loading,
+    isAuthenticated,
+    login,
+    signup,
+    logout,
+    updateUser,
+    persistSession,
+    verifyLoginEmailOtp,
+    verifyPhoneOtp,
+    goToPortal,
+    rememberedEmail,
+    listSessions,
+    revokeSession,
+    revokeAllSessions,
+  ])
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      loading,
-      isAuthenticated: Boolean(user && localStorage.getItem('token')),
-      login,
-      signup,
-      logout,
-      updateUser,
-      applySession: persistSession,
-      verifyLoginEmailOtp,
-      verifyPhoneOtp,
-      goToPortal,
-      rememberedEmail,
-      listSessions,
-      revokeSession,
-      revokeAllSessions,
-    }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   )

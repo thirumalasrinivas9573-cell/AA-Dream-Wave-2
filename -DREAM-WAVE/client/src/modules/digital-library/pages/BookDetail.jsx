@@ -6,6 +6,7 @@ import { openBlob, safeExternalUrl } from '@shared/utils/safeUrl'
 import BookCard from '../components/BookCard'
 import { RightsBadge } from '../components/BookCard'
 import { KnowledgeTools } from '../components/LibraryIntelligence'
+import { LibrarySkeleton, LibraryState } from '../components/LibraryWorkspace'
 import LibrarySeo from '../components/LibrarySeo'
 import '../styles/library.css'
 
@@ -102,10 +103,27 @@ export default function BookDetail() {
               {minutes ? <div><dt style={{ color: 'var(--lib-muted)' }}>Est. reading</dt><dd style={{ margin: 0 }}>{minutes} min</dd></div> : null}
               {progress?.percent != null && <div><dt style={{ color: 'var(--lib-muted)' }}>Your progress</dt><dd style={{ margin: 0 }}>{Math.round(progress.percent)}%</dd></div>}
             </dl>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-              <Link to={`/library/read/${book._id}`} className="library-btn library-btn-primary">
-                {progress?.currentPage > 1 ? `Continue p.${progress.currentPage}` : 'Start reading'}
-              </Link>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 16 }}>
+              {book.pdfUrl && !license.externalOnly ? (
+                <Link to={`/library/read/${book._id}`} className="library-btn library-btn-primary">
+                  {progress?.currentPage > 1 ? `Continue p.${progress.currentPage}` : 'Start reading'}
+                </Link>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="library-btn library-btn-primary"
+                    disabled
+                    aria-disabled="true"
+                    style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                  >
+                    Read
+                  </button>
+                  <span className="library-chip" aria-label="Details only — no readable PDF attached">
+                    Details only
+                  </span>
+                </>
+              )}
               <button type="button" className="library-btn library-btn-secondary" onClick={toggleSave}>
                 {progress?.favorite ? 'Saved' : 'Save book'}
               </button>

@@ -17,6 +17,7 @@ export default function BookCard({ book, progress, onSave, saved }) {
   if (!book) return null
   const href = `/library/books/${book._id}`
   const pct = progress?.percent
+  const hasReadablePdf = Boolean(book.pdfUrl && !book.license?.externalOnly)
   return (
     <article className="library-card">
       <Link to={href} className="library-card__link" aria-label={`${book.title} by ${book.author || 'Unknown'}`}>
@@ -35,6 +36,7 @@ export default function BookCard({ book, progress, onSave, saved }) {
           {book.category ? ` · ${book.category}` : ''}
         </div>
         <div className="library-card-signals">
+          {!hasReadablePdf && <span>Details only</span>}
           {book.difficulty && <span>{book.difficulty}</span>}
           {book.estimatedMinutes > 0 && <span>{book.estimatedMinutes} min</span>}
           {pct != null && <span>{Math.round(pct)}%</span>}

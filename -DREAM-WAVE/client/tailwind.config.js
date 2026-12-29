@@ -8,19 +8,35 @@ export default {
         canvas: 'var(--bg-canvas)',
         surface: {
           DEFAULT: 'var(--bg-surface)',
+          secondary: 'var(--bg-surface-secondary)',
           elevated: 'var(--bg-surface-elevated)',
+        },
+        input: {
+          DEFAULT: 'var(--bg-input)',
+          focus: 'var(--bg-input-focus)',
         },
         brand: {
           primary: 'var(--primary)',
           hover: 'var(--primary-hover)',
+          active: 'var(--primary-active)',
+          soft: 'var(--primary-soft)',
+          text: 'var(--primary-text)',
           secondary: 'var(--secondary)',
         },
         content: {
           heading: 'var(--text-heading)',
           body: 'var(--text-body)',
           muted: 'var(--text-muted)',
+          disabled: 'var(--text-disabled)',
+        },
+        status: {
+          success: 'var(--success)',
+          warning: 'var(--warning)',
+          error: 'var(--error)',
+          info: 'var(--info)',
         },
         divider: 'var(--border-subtle)',
+        'divider-strong': 'var(--border-strong)',
         focus: 'var(--border-focus)',
         wave: {
           50: '#f0fdfa',

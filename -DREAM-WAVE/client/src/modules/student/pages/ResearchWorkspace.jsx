@@ -174,6 +174,19 @@ export default function ResearchWorkspace() {
     }
   }
 
+  async function handleExportCsv() {
+    if (!report?.reportId) return
+    setBusy(true)
+    setError('')
+    try {
+      await researchService.downloadReportCsv(id, report.reportId, report.title || workspace?.title)
+    } catch (err) {
+      setError(err.userMessage || err.response?.data?.message || err.message || 'Failed to export report CSV.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (loading) {
     return <StudentLayout><div className="research-shell"><LoadingState label="Loading research workspace…" rows={8} /></div></StudentLayout>
   }
@@ -423,7 +436,7 @@ export default function ResearchWorkspace() {
                 <div className="research-actions">
                   <button type="button" className="btn btn-secondary" onClick={reviewReport} disabled={busy}>Review report</button>
                   <button type="button" className="btn btn-secondary" onClick={approveReport} disabled={busy || qualityIssues.some((issue) => issue.includes('Unsupported factual claim'))}>Approve report</button>
-                  <a className="btn btn-ghost" href={`/api/research/workspace/${id}/reports/${report.reportId}/export`} target="_blank" rel="noreferrer">Export CSV</a>
+                  <button type="button" className="btn btn-ghost" onClick={handleExportCsv} disabled={busy}>Export CSV</button>
                 </div>
                 <p className="research-disclaimer">Report sections are generated from workspace evidence and should be reviewed before sharing.</p>
                 {qualityIssues.length > 0 && (

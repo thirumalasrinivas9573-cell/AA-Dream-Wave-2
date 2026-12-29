@@ -27,15 +27,25 @@ export default function Futuristic3DBg({
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
-    let animId
+    let animId = null
     let width = (canvas.width = window.innerWidth)
     let height = (canvas.height = window.innerHeight)
+    const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    let reducedMotion = Boolean(motionQuery?.matches)
+
+    const stopLoop = () => {
+      if (animId !== null) {
+        cancelAnimationFrame(animId)
+        animId = null
+      }
+    }
 
     const handleResize = () => {
       if (!canvas) return
       width = canvas.width = window.innerWidth
       height = canvas.height = window.innerHeight
       initScene()
+      if (reducedMotion && !document.hidden) renderFrame(false)
     }
     window.addEventListener('resize', handleResize)
 
@@ -127,14 +137,15 @@ export default function Futuristic3DBg({
     }
 
     let angle = 0
-    const render = () => {
-      animId = requestAnimationFrame(render)
-      angle += 0.006 * speed
+    const renderFrame = (advance = true) => {
+      if (advance) angle += 0.006 * speed
 
       // Smooth mouse interpolation (easing)
       const st = stateRef.current
-      st.mouse.x += (st.mouse.targetX - st.mouse.x) * 0.06
-      st.mouse.y += (st.mouse.targetY - st.mouse.y) * 0.06
+      if (advance) {
+        st.mouse.x += (st.mouse.targetX - st.mouse.x) * 0.06
+        st.mouse.y += (st.mouse.targetY - st.mouse.y) * 0.06
+      }
 
       const camRotX = st.mouse.y * 0.25
       const camRotY = st.mouse.x * 0.35
@@ -191,9 +202,11 @@ export default function Futuristic3DBg({
       // ── Render 3D Floating Polyhedron (Left Side Feature) ─────────────────
       const poly = st.polyhedra[0]
       if (poly) {
-        poly.rot.x += poly.rotSpeed.x
-        poly.rot.y += poly.rotSpeed.y
-        poly.rot.z += poly.rotSpeed.z
+        if (advance) {
+          poly.rot.x += poly.rotSpeed.x
+          poly.rot.y += poly.rotSpeed.y
+          poly.rot.z += poly.rotSpeed.z
+        }
 
         const baseCenter = {
           x: width > 900 ? -width * 0.23 + st.mouse.x * 40 : 0,
@@ -271,14 +284,16 @@ export default function Futuristic3DBg({
       // ── Render 3D Particle Space & Inter-Node Connections ──────────────────
       const projected = st.particles.map((p) => {
         // Update 3D movement
-        p.x += p.vx
-        p.y += p.vy
-        p.z += p.vz
-        p.pulse += 0.03
+        if (advance) {
+          p.x += p.vx
+          p.y += p.vy
+          p.z += p.vz
+          p.pulse += 0.03
 
-        if (p.x < -600 || p.x > 600) p.vx *= -1
-        if (p.y < -600 || p.y > 600) p.vy *= -1
-        if (p.z < -200 || p.z > 800) p.vz *= -1
+          if (p.x < -600 || p.x > 600) p.vx *= -1
+          if (p.y < -600 || p.y > 600) p.vy *= -1
+          if (p.z < -200 || p.z > 800) p.vz *= -1
+        }
 
         const r = rotate3D(p.x, p.y, p.z, camRotX, camRotY, 0)
         const proj = project(r.x, r.y, r.z, cx, cy)
@@ -324,10 +339,44 @@ export default function Futuristic3DBg({
       })
     }
 
-    render()
+    const tick = () => {
+      if (reducedMotion || document.hidden) {
+        animId = null
+        return
+      }
+      renderFrame(true)
+      animId = requestAnimationFrame(tick)
+    }
+
+    const startOrPause = () => {
+      if (document.hidden) {
+        stopLoop()
+        return
+      }
+      if (reducedMotion) {
+        stopLoop()
+        renderFrame(false)
+        return
+      }
+      if (animId === null) {
+        animId = requestAnimationFrame(tick)
+      }
+    }
+
+    const handleVisibility = () => startOrPause()
+    const handleMotionChange = (e) => {
+      reducedMotion = e.matches
+      startOrPause()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility)
+    motionQuery?.addEventListener?.('change', handleMotionChange)
+    startOrPause()
 
     return () => {
-      cancelAnimationFrame(animId)
+      stopLoop()
+      document.removeEventListener('visibilitychange', handleVisibility)
+      motionQuery?.removeEventListener?.('change', handleMotionChange)
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('mousemove', handleMouseMove)
     }

@@ -1,8 +1,10 @@
 const express = require('express')
 const auth = require('../middleware/auth')
+const { requireRole } = require('../middleware/roleGuard')
 const controller = require('../controllers/agentOrchestrationController')
 
 const router = express.Router()
+router.use(auth, requireRole('student'))
 
 router.get('/tools', auth, controller.listTools)
 router.post('/run', auth, controller.run)

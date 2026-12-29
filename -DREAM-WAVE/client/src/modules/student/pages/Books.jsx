@@ -114,7 +114,7 @@ export default function Books() {
         </header>
 
         {/* Knowledge Discovery Card */}
-        <div className="p-5 rounded-stitch bg-surface border border-divider shadow-xs space-y-3">
+        <div className="p-5 rounded-stitch bg-surface border border-divider shadow-sm space-y-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px] text-brand-primary">auto_awesome</span>
             <h3 className="font-heading font-bold text-sm text-content-heading">AI Knowledge Discovery</h3>
@@ -137,7 +137,7 @@ export default function Books() {
             <button
               type="submit"
               disabled={loading}
-              className="h-10 px-5 rounded-xl bg-brand-primary text-white text-xs font-semibold hover:bg-brand-hover transition-all flex items-center gap-2 shrink-0 shadow-xs"
+              className="h-10 px-5 rounded-xl bg-brand-primary text-white text-xs font-semibold hover:bg-brand-hover transition-all flex items-center gap-2 shrink-0 shadow-sm"
             >
               <span className="material-symbols-outlined text-[18px]">explore</span>
               <span>Discover</span>
@@ -177,7 +177,7 @@ export default function Books() {
                 onClick={() => onFilter(c)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                   filter === c
-                    ? 'bg-brand-primary text-white shadow-xs'
+                    ? 'bg-brand-primary text-white shadow-sm'
                     : 'bg-surface border border-divider text-content-muted hover:text-content-heading hover:bg-surface-elevated'
                 }`}
               >
@@ -206,7 +206,7 @@ export default function Books() {
                     key={p._id}
                     type="button"
                     onClick={() => openBook(b._id)}
-                    className="p-4 rounded-stitch bg-surface border border-divider hover:border-brand-primary text-left transition-all flex flex-col justify-between shadow-xs group cursor-pointer"
+                    className="p-4 rounded-stitch bg-surface border border-divider hover:border-brand-primary text-left transition-all flex flex-col justify-between shadow-sm group cursor-pointer"
                   >
                     <div>
                       <div className="font-heading font-bold text-sm text-content-heading group-hover:text-brand-primary transition-colors line-clamp-1">
@@ -237,7 +237,7 @@ export default function Books() {
                   key={b._id}
                   type="button"
                   onClick={() => openBook(b._id)}
-                  className="p-5 rounded-stitch bg-surface border border-divider hover:border-brand-primary text-left transition-all shadow-xs flex flex-col items-center text-center cursor-pointer group"
+                  className="p-5 rounded-stitch bg-surface border border-divider hover:border-brand-primary text-left transition-all shadow-sm flex flex-col items-center text-center cursor-pointer group"
                 >
                   <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
                     <span className="material-symbols-outlined text-[24px]">book_5</span>
@@ -274,7 +274,7 @@ export default function Books() {
             {books.map((b) => (
               <div
                 key={b._id}
-                className="p-5 rounded-stitch bg-surface border border-divider hover:border-brand-primary transition-all flex flex-col justify-between shadow-xs group"
+                className="p-5 rounded-stitch bg-surface border border-divider hover:border-brand-primary transition-all flex flex-col justify-between shadow-sm group"
               >
                 <div>
                   <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center mb-3">
@@ -308,7 +308,7 @@ export default function Books() {
                   <button
                     type="button"
                     onClick={() => openBook(b._id)}
-                    className="w-full h-9 rounded-xl bg-brand-primary text-white text-xs font-semibold hover:bg-brand-hover transition-all flex items-center justify-center gap-1.5 shadow-xs"
+                    className="w-full h-9 rounded-xl bg-brand-primary text-white text-xs font-semibold hover:bg-brand-hover transition-all flex items-center justify-center gap-1.5 shadow-sm"
                   >
                     <span className="material-symbols-outlined text-[16px]">visibility</span>
                     <span>Read PDF</span>

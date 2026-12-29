@@ -1,9 +1,9 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@shared/context/AuthContext'
 import NeuralBg from '@shared/components/animations/NeuralBg'
 
-/** Student signup — Orange box theme on deep blue background. */
+/** Student signup — Student purple accent theme on deep blue background. */
 export default function Signup() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -18,7 +18,7 @@ export default function Signup() {
     width: '100%',
     padding: '13px 16px',
     borderRadius: '12px',
-    border: '1.5px solid rgba(249, 115, 22, 0.35)',
+    border: '1.5px solid rgba(139, 92, 246, 0.35)',
     background: 'rgba(2, 6, 23, 0.65)',
     color: '#FFFFFF',
     fontSize: '0.95rem',
@@ -64,10 +64,10 @@ export default function Signup() {
     >
       {/* Animated Neural Background */}
       <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
-        <NeuralBg nodeCount={40} color="#38BDF8" opacity={0.35} />
+        <NeuralBg nodeCount={40} color="#8B5CF6" opacity={0.35} />
       </div>
 
-      {/* Blue Ambient Glow */}
+      {/* Purple Ambient Glow */}
       <div
         style={{
           position: 'fixed',
@@ -76,7 +76,7 @@ export default function Signup() {
           transform: 'translateX(-50%)',
           width: '850px',
           height: '450px',
-          background: 'radial-gradient(circle, rgba(14, 116, 233, 0.22) 0%, rgba(2, 6, 23, 0) 70%)',
+          background: 'radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, rgba(2, 6, 23, 0) 70%)',
           pointerEvents: 'none',
           zIndex: 0,
         }}
@@ -89,8 +89,8 @@ export default function Signup() {
           padding: '34px 28px',
           borderRadius: '24px',
           background: 'linear-gradient(180deg, rgba(13, 25, 54, 0.92) 0%, rgba(6, 15, 36, 0.96) 100%)',
-          border: '2px solid rgba(249, 115, 22, 0.55)',
-          boxShadow: '0 0 45px rgba(249, 115, 22, 0.25), 0 20px 40px rgba(0, 0, 0, 0.7)',
+          border: '2px solid rgba(139, 92, 246, 0.55)',
+          boxShadow: '0 0 45px rgba(139, 92, 246, 0.25), 0 20px 40px rgba(0, 0, 0, 0.7)',
           backdropFilter: 'blur(16px)',
           position: 'relative',
           zIndex: 1,
@@ -106,9 +106,9 @@ export default function Signup() {
               display: 'grid',
               placeItems: 'center',
               fontSize: '2rem',
-              background: 'rgba(249, 115, 22, 0.18)',
-              border: '1px solid rgba(249, 115, 22, 0.45)',
-              boxShadow: '0 0 16px rgba(249, 115, 22, 0.3)',
+              background: 'rgba(139, 92, 246, 0.18)',
+              border: '1px solid rgba(139, 92, 246, 0.45)',
+              boxShadow: '0 0 16px rgba(139, 92, 246, 0.3)',
             }}
           >
             🎓
@@ -203,12 +203,12 @@ export default function Signup() {
               padding: '14px',
               borderRadius: '12px',
               border: 'none',
-              background: 'linear-gradient(135deg, #FF6B00 0%, #EA580C 100%)',
+              background: 'linear-gradient(135deg, #8B5CF6 0%, #C084FC 100%)',
               color: '#FFFFFF',
               fontWeight: 700,
               fontSize: '1rem',
               cursor: loading ? 'not-allowed' : 'pointer',
-              boxShadow: '0 4px 18px rgba(234, 88, 12, 0.4)',
+              boxShadow: '0 4px 18px rgba(139, 92, 246, 0.4)',
               marginTop: '4px',
             }}
           >
@@ -220,14 +220,14 @@ export default function Signup() {
           style={{
             marginTop: '22px',
             paddingTop: '16px',
-            borderTop: '1px solid rgba(249, 115, 22, 0.2)',
+            borderTop: '1px solid rgba(139, 92, 246, 0.2)',
             textAlign: 'center',
             fontSize: '0.84rem',
             color: '#94A3B8',
           }}
         >
           <span>Already have an account? </span>
-          <Link to="/student/login" style={{ color: '#FB923C', fontWeight: 700, textDecoration: 'none' }}>
+          <Link to="/student/login" style={{ color: '#C084FC', fontWeight: 700, textDecoration: 'none' }}>
             Sign in
           </Link>
           <span style={{ margin: '0 8px' }}>•</span>

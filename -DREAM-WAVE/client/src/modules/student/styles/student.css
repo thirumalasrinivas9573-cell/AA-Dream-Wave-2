@@ -1,7 +1,7 @@
 .student-module {
-  --student-accent: #8C7AE6;
-  --student-accent-light: #7C69DC;
-  --student-accent-blue: #A7D8F0;
+  --student-accent: var(--primary);
+  --student-accent-light: var(--primary-hover);
+  --student-accent-blue: var(--secondary);
 }
 
 .student-module .sidebar-wrapper {
@@ -34,7 +34,7 @@
   inset: 0;
   padding: 0;
   border: 0;
-  background: rgba(58, 49, 83, 0.45);
+  background: var(--overlay-backdrop);
   backdrop-filter: blur(3px);
   cursor: default;
 }
@@ -92,7 +92,7 @@ body.student-nav-open {
 }
 
 .student-module .mobile-topbar__actions a:hover {
-  background: rgba(139, 92, 246, .1);
+  background: var(--bg-hover);
 }
 
 .student-module .gradient-text {
@@ -103,8 +103,8 @@ body.student-nav-open {
 }
 
 .student-module .card-purple {
-  border-color: rgba(139, 92, 246, 0.25);
-  background: rgba(139, 92, 246, 0.06);
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border-subtle));
+  background: var(--primary-soft);
 }
 
 /* Books / mentor / certificates responsive (keep existing desktop UX) */

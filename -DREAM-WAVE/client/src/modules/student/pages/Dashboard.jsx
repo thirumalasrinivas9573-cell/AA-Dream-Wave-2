@@ -4,7 +4,6 @@ import { useAuth } from '@shared/context/AuthContext'
 import { usePlatformData } from '@shared/context/PlatformDataContext'
 import dashboardService from '@shared/services/dashboardService'
 import intelligenceService from '@shared/services/intelligenceService'
-import goalIntelligenceService from '@shared/services/goalIntelligenceService'
 import plannerService from '@shared/services/plannerService'
 import mentorService from '@shared/services/mentorService'
 import useUnifiedSearch from '@shared/hooks/useUnifiedSearch'
@@ -12,22 +11,12 @@ import { ErrorState, EmptyState, LoadingState } from '@shared/components/ui'
 import StudentLayout from '../layouts/StudentLayout'
 import {
   ActivityList,
-  AlertBanner,
-  DailyBriefCard,
   DashboardCalendar,
   DashboardPanel,
   DashboardSearch,
-  DashboardStat,
   formatDashboardDate,
-  GroupedNotifications,
   InsightGrid,
-  IntelligenceRecommendations,
-  NextBestActionCard,
-  NotificationCenter,
   PlanMyDayDialog,
-  PriorityList,
-  ProgressMeter,
-  WidgetSummary,
 } from '../components/dashboard/DashboardWidgets'
 import '../styles/dashboard.css'
 
@@ -42,10 +31,8 @@ const QUICK_ACTIONS = [
   { to: '/student/community', icon: 'groups', label: 'Create Post' },
 ]
 
-const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const isValidDate = (value) => value && !Number.isNaN(new Date(value).getTime())
 const dateKey = (value) => (isValidDate(value) ? new Date(value).toISOString().slice(0, 10) : '')
-const average = (values) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0)
 
 function initials(name) {
   return String(name || 'Student')
@@ -63,13 +50,9 @@ function getGreeting() {
   return 'Good evening'
 }
 
-function getBook(item) {
-  return item?.bookId || item?.book || item
-}
-
 export default function Dashboard() {
   const { user } = useAuth()
-  const { hydrateNotifications, notifications, unread, markRead, pinNotification } = usePlatformData()
+  const { hydrateNotifications } = usePlatformData()
   const [data, setData] = useState({
     goals: [],
     tasks: [],
@@ -91,14 +74,12 @@ export default function Dashboard() {
   const [error, setError] = useState('')
   const [commandCenter, setCommandCenter] = useState(null)
   const [serverActivity, setServerActivity] = useState([])
-  const [groupedNotifications, setGroupedNotifications] = useState([])
   const [planOpen, setPlanOpen] = useState(false)
   const [planPreview, setPlanPreview] = useState(null)
   const [planLoading, setPlanLoading] = useState(false)
   const [planError, setPlanError] = useState('')
   const [aiInsights, setAiInsights] = useState([])
   const [mentorResume, setMentorResume] = useState(null)
-  const [goalIntel, setGoalIntel] = useState({ weekly: null, nextAction: null, primaryGoal: null })
   const [searchOpen, setSearchOpen] = useState(false)
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10))
   const search = useUnifiedSearch({ scope: 'all', enabled: searchOpen, debounceMs: 200 })
@@ -114,7 +95,6 @@ export default function Dashboard() {
         hydrateNotifications(payload.notifications)
         setCommandCenter(payload.commandCenter || null)
         setServerActivity(payload.activity || [])
-        setGroupedNotifications(payload.notifications?.grouped || [])
         setData({
           goals: payload.goals || [],
           tasks: payload.tasks || [],
@@ -160,25 +140,6 @@ export default function Dashboard() {
   }, [])
 
   useEffect(() => {
-    goalIntelligenceService
-      .weeklyReview()
-      .then((response) => setGoalIntel((current) => ({ ...current, weekly: response.data })))
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    const primary = data.goals.find((goal) => !goal.completed && !['archived', 'paused'].includes(goal.status))
-    if (!primary?._id) {
-      setGoalIntel((current) => ({ ...current, nextAction: null, primaryGoal: null }))
-      return
-    }
-    goalIntelligenceService
-      .nextAction(primary._id)
-      .then((response) => setGoalIntel((current) => ({ ...current, nextAction: response.data, primaryGoal: primary })))
-      .catch(() => setGoalIntel((current) => ({ ...current, nextAction: null, primaryGoal: primary })))
-  }, [data.goals])
-
-  useEffect(() => {
     const handleShortcut = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -191,15 +152,9 @@ export default function Dashboard() {
 
   const profile = data.profile || user || {}
   const identityProfile = data.identityProfile || {}
-  const academic = identityProfile.academic || {}
   const certificates = useMemo(
     () => identityProfile.credentials || user?.certificates || [],
     [identityProfile.credentials, user?.certificates]
-  )
-  const activeGoals = useMemo(() => data.goals.filter((goal) => !goal.completed), [data.goals])
-  const completedGoals = useMemo(
-    () => data.goals.filter((goal) => goal.completed || goal.status === 'completed'),
-    [data.goals]
   )
   const activeTasks = useMemo(() => data.tasks.filter((task) => task.status !== 'archived'), [data.tasks])
   const completedTasks = useMemo(
@@ -267,34 +222,14 @@ export default function Dashboard() {
     }
   }, [loadDashboard, planPreview])
 
-  const handleDismissRecommendation = useCallback(async (fingerprint) => {
-    if (!fingerprint) return
-    try {
-      await intelligenceService.dismissRecommendation(fingerprint)
-      setCommandCenter((current) =>
-        current
-          ? {
-              ...current,
-              nextBestAction: current.nextBestAction?.fingerprint === fingerprint ? null : current.nextBestAction,
-              intelligenceRecommendations: (current.intelligenceRecommendations || []).filter(
-                (item) => item.fingerprint !== fingerprint
-              ),
-            }
-          : current
-      )
-    } catch {
-      // Non-blocking
-    }
-  }, [])
-
   const todaySchedule = useMemo(() => {
     const taskItems = pendingTasks
       .filter((task) => dateKey(task.dueDate) === todayKey)
       .slice(0, 4)
-      .map((task) => ({ id: task._id, title: task.title, meta: task.type || 'Study task', icon: '✓' }))
+      .map((task) => ({ id: task._id, title: task.title, meta: task.type || 'Study task', icon: 'check_circle' }))
     const eventItems = data.events
       .filter((event) => dateKey(event.startDate) === todayKey)
-      .map((event) => ({ id: event._id, title: event.title, meta: event.type || 'Event', icon: '📅' }))
+      .map((event) => ({ id: event._id, title: event.title, meta: event.type || 'Event', icon: 'event' }))
     return [...taskItems, ...eventItems].slice(0, 5)
   }, [data.events, pendingTasks, todayKey])
 
@@ -347,6 +282,7 @@ export default function Dashboard() {
         title: item.title,
         type: item.type,
         kind: item.kind || item.type,
+        icon: item.icon || (item.type === 'goal' ? 'flag' : item.type === 'task' ? 'check_circle' : 'history'),
         timestamp: item.timestamp,
         meta: item.detail || item.meta,
       }))
@@ -356,6 +292,7 @@ export default function Dashboard() {
       title: goal.title,
       type: 'goal',
       kind: 'goal',
+      icon: 'flag',
       timestamp: goal.updatedAt || goal.createdAt,
       meta: goal.completed ? 'Goal completed' : `${goal.progress || 0}% completed`,
     }))
@@ -364,6 +301,7 @@ export default function Dashboard() {
       title: task.title,
       type: 'task',
       kind: 'task',
+      icon: 'check_circle',
       timestamp: task.updatedAt || task.createdAt,
       meta: 'Task completed',
     }))
@@ -373,66 +311,27 @@ export default function Dashboard() {
       .slice(0, 6)
   }, [completedTasks, data.goals, serverActivity])
 
-  const weekActivity = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0, 0]
-    const now = new Date()
-    const startOfWeek = new Date(now)
-    startOfWeek.setDate(now.getDate() - now.getDay())
-    startOfWeek.setHours(0, 0, 0, 0)
-    completedTasks.forEach((task) => {
-      const taskDate = new Date(task.updatedAt || task.createdAt)
-      if (taskDate >= startOfWeek) {
-        counts[taskDate.getDay()] += 1
-      }
-    })
-    return DAY_LABELS.map((label, index) => ({ label, count: counts[index] }))
-  }, [completedTasks])
-
-  const maxWeekCount = useMemo(() => Math.max(...weekActivity.map((item) => item.count), 1), [weekActivity])
-
-  const learningProgress = useMemo(() => {
-    const taskRatio = data.tasks.length ? completedTasks.length / data.tasks.length : 0
-    const goalRatio = data.goals.length ? completedGoals.length / data.goals.length : 0
-    const readingRatio = data.books.length ? Math.min(1, (data.reading.readCount || 0) / data.books.length) : 0
-    return Math.round(average([taskRatio, goalRatio, readingRatio]) * 100)
-  }, [completedGoals.length, completedTasks.length, data.books.length, data.goals.length, data.reading.readCount, data.tasks.length])
-
-  const goalProgress = useMemo(() => {
-    if (!data.goals.length) return 0
-    return Math.round(average(data.goals.map((goal) => (goal.completed ? 100 : goal.progress || 0))))
-  }, [data.goals])
-
-  const taskProgress = useMemo(() => {
-    if (!activeTasks.length) return 0
-    return Math.round((completedTasks.length / activeTasks.length) * 100)
-  }, [activeTasks.length, completedTasks.length])
-
-  const readingProgress = useMemo(() => {
-    if (!data.books.length) return 0
-    return Math.round(average(data.books.map((book) => Math.min(100, Math.max(0, book.percent || 0)))))
-  }, [data.books])
-
   const insightItems = useMemo(() => {
     if (aiInsights.length) {
-      return aiInsights.map((insight) => ({
-        id: insight._id || insight.id,
-        title: insight.title,
-        message: insight.message || insight.summary,
-        kind: insight.type || 'insight',
+      return aiInsights.map((insight, index) => ({
+        key: insight._id || insight.id || `insight-${index}`,
+        label: insight.type || 'AI Insight',
+        value: insight.title,
+        detail: insight.message || insight.summary,
+        to: insight.url || '/student/mentor',
+        icon: insight.icon || 'auto_awesome',
         tone: insight.tone || 'purple',
-        actionText: insight.actionText || 'Explore',
-        url: insight.url || '/student/mentor',
       }))
     }
     return [
       {
-        id: 'ins-1',
-        title: 'Learning Velocity',
-        message: `${completedTasks.length} tasks completed this week. High study momentum!`,
-        kind: 'insight',
+        key: 'ins-1',
+        label: 'Learning Velocity',
+        value: `${completedTasks.length} tasks completed`,
+        detail: `${completedTasks.length} tasks completed this week. High study momentum!`,
+        to: '/student/tasks',
+        icon: 'trending_up',
         tone: 'purple',
-        actionText: 'View Tasks',
-        url: '/student/tasks',
       },
     ]
   }, [aiInsights, completedTasks.length])
@@ -489,7 +388,7 @@ export default function Dashboard() {
             <Link
               key={stat.label}
               to={stat.to}
-              className="p-4 rounded-stitch bg-surface border border-divider shadow-xs hover:border-brand-primary transition-all flex flex-col justify-between group"
+              className="p-4 rounded-stitch bg-surface border border-divider shadow-sm hover:border-brand-primary transition-all flex flex-col justify-between group"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-content-muted">{stat.label}</span>
@@ -572,7 +471,7 @@ export default function Dashboard() {
                   <Link
                     key={action.label}
                     to={action.to}
-                    className="p-3 rounded-xl bg-canvas border border-divider hover:border-brand-primary transition-all flex items-center gap-2.5 text-xs font-semibold text-content-heading shadow-xs group"
+                    className="p-3 rounded-xl bg-canvas border border-divider hover:border-brand-primary transition-all flex items-center gap-2.5 text-xs font-semibold text-content-heading shadow-sm group"
                   >
                     <span className="material-symbols-outlined text-[18px] text-brand-primary group-hover:scale-110 transition-transform">
                       {action.icon}

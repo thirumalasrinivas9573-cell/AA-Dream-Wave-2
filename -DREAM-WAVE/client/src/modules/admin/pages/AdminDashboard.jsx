@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Children, useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { adminApi, libraryApi } from '@shared/services/api'
+import { useAuth } from '@shared/context/AuthContext'
 
 const TABS = [
   'Overview', 'Analytics', 'Approvals', 'Users', 'Institutions', 'Companies',
@@ -9,10 +10,13 @@ const TABS = [
 ]
 
 export default function AdminDashboard() {
+  const { logout } = useAuth()
+  const navigate = useNavigate()
   const [tab, setTab] = useState('Overview')
   const [stats, setStats] = useState(null)
   const [analytics, setAnalytics] = useState(null)
   const [data, setData] = useState({})
+  const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
   const [bookForm, setBookForm] = useState({ title: '', author: '', pdfUrl: '', category: 'General' })
   const [broadcast, setBroadcast] = useState({ title: '', body: '', link: '', role: 'student' })
@@ -27,6 +31,7 @@ export default function AdminDashboard() {
 
   const loadTab = useCallback(async (name) => {
     setMsg('')
+    setLoading(true)
     try {
       if (name === 'Overview') await loadOverview()
       if (name === 'Analytics') {
@@ -101,6 +106,8 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       setMsg(err.response?.data?.message || 'Failed to load')
+    } finally {
+      setLoading(false)
     }
   }, [loadOverview, userQ, userRole, userStatus])
 
@@ -110,17 +117,30 @@ export default function AdminDashboard() {
 
   const addBook = async (e) => {
     e.preventDefault()
-    await libraryApi.createBook({ ...bookForm, license: { type: 'licensed', allowDownload: false } })
-    setBookForm({ title: '', author: '', pdfUrl: '', category: 'General' })
-    setMsg('Book added')
-    refresh()
+    try {
+      await libraryApi.createBook({ ...bookForm, license: { type: 'licensed', allowDownload: false } })
+      setBookForm({ title: '', author: '', pdfUrl: '', category: 'General' })
+      setMsg('Book added')
+      refresh()
+    } catch (err) {
+      setMsg(err.userMessage || err.response?.data?.message || 'Failed to add book')
+    }
   }
 
   const sendBroadcast = async (e) => {
     e.preventDefault()
-    const { data: res } = await adminApi.broadcast(broadcast)
-    setMsg(`Broadcast sent to ${res.sent} users`)
-    setBroadcast({ title: '', body: '', link: '', role: 'student' })
+    try {
+      const { data: res } = await adminApi.broadcast(broadcast)
+      setMsg(`Broadcast sent to ${res.sent} users`)
+      setBroadcast({ title: '', body: '', link: '', role: 'student' })
+    } catch (err) {
+      setMsg(err.userMessage || err.response?.data?.message || 'Failed to send broadcast')
+    }
+  }
+
+  const handleSignOut = async () => {
+    await logout()
+    navigate('/')
   }
 
   return (
@@ -130,6 +150,22 @@ export default function AdminDashboard() {
         <strong style={{ flex: 1 }}>Admin Console</strong>
         <Link to="/discover" style={{ color: '#38BDF8', fontSize: '0.85rem' }}>Discovery</Link>
         <Link to="/notifications" style={{ color: '#38BDF8', fontSize: '0.85rem' }}>Notifications</Link>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          style={{
+            padding: '6px 12px',
+            borderRadius: 8,
+            border: '1px solid #374151',
+            background: '#1F2937',
+            color: '#F87171',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Sign Out
+        </button>
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', minHeight: 'calc(100vh - 56px)' }} className="admin-layout">
@@ -153,6 +189,7 @@ export default function AdminDashboard() {
 
         <main style={{ padding: 20, maxWidth: 1100 }}>
           {msg && <p role="status" style={{ color: '#38BDF8' }}>{msg}</p>}
+          {loading && <p role="status" aria-live="polite" style={{ color: '#94A3B8', fontSize: '0.85rem' }}>Loading {tab}…</p>}
 
           {tab === 'Overview' && stats && (
             <>
@@ -443,11 +480,12 @@ export default function AdminDashboard() {
 }
 
 function Panel({ title, children }) {
+  const isEmpty = Children.count(children) === 0
   return (
     <section style={{ marginBottom: 22 }}>
       <h2 style={{ fontSize: '1rem', color: '#93C5FD' }}>{title}</h2>
       <div>{children}</div>
-      {!children?.length && !Array.isArray(children) && <p style={{ color: '#6B7280', fontSize: '0.85rem' }}>None pending.</p>}
+      {isEmpty && <p style={{ color: '#6B7280', fontSize: '0.85rem' }}>None pending.</p>}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { usePlatformData } from '../context/PlatformDataContext'
 
 export default function useNotifications() {
@@ -15,5 +16,22 @@ export default function useNotifications() {
     removeNotification: remove,
     setNotificationPriority: setPriority,
   } = usePlatformData()
-  return { items, unread, loading, error, load, markRead, markAllRead, archive, restore, pin, remove, setPriority }
+
+  return useMemo(
+    () => ({
+      items,
+      unread,
+      loading,
+      error,
+      load,
+      markRead,
+      markAllRead,
+      archive,
+      restore,
+      pin,
+      remove,
+      setPriority,
+    }),
+    [items, unread, loading, error, load, markRead, markAllRead, archive, restore, pin, remove, setPriority]
+  )
 }

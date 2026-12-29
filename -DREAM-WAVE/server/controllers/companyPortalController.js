@@ -18,6 +18,8 @@ const JobCategory = require('../models/JobCategory');
 const InternshipCategory = require('../models/InternshipCategory');
 const { getCompanyForUser, ensureUniqueSlug, paginate, cleanPromotionInput } = require('../utils/portalHelpers');
 const { openai, getModel } = require('../utils/openaiClient');
+const { callJsonWithRetry } = require('../utils/aiJson');
+const { sendAiError } = require('../utils/aiError');
 
 const fail = (res, err, status = 500) => {
   const statusCode = err.statusCode || status;
@@ -722,41 +724,28 @@ exports.getPublicInsights = async (req, res) => {
       ? Math.round(salaries.reduce((a, j) => a + j.salaryMax, 0) / salaries.length)
       : 0;
 
-    let insights = {
-      companyGrowth: company.stats.followers || company.stats.visitors
-        ? `${company.name} has ${company.stats.followers || 0} followers and ${company.stats.visitors || 0} profile visitors on Dream Wave.`
-        : 'Growth signals will strengthen as followers and visitors increase.',
-      hiringTrends: `${jobs.length} open roles and ${internships.length} open internships; ${apps} applications recorded.`,
-      popularSkills,
-      futureHiring: jobs.some((j) => ['graduate', 'campus', 'apprenticeship'].includes(j.type))
-        ? 'Campus, graduate, or apprenticeship hiring is active.'
-        : 'Future hiring will reflect new open roles posted by the company.',
-      technologyTrends: (company.techStack || []).slice(0, 8).join(', ') || 'Technology stack not listed yet.',
-      salaryTrends: avgSal
-        ? `Average listed max salary across open roles: ₹${avgSal.toLocaleString()}.`
-        : 'Salary trends appear once roles include salary ranges.',
-      careerGrowth: company.careers?.employeeGrowth || company.careers?.learningPrograms
-        || 'Career growth details appear when the company publishes careers content.',
-      aiCompanyRating: company.stats.aiScore || 0,
-      industryRanking: company.stats.industryRank
-        ? `Industry rank signal: #${company.stats.industryRank}`
-        : `${company.industry || 'Industry'} ranking will improve with hiring volume and engagement.`,
-      summary: `${company.name} (${company.industry || 'company'}) — ${jobs.length} jobs, ${internships.length} internships on Dream Wave.`,
-      generatedAt: new Date(),
-    };
-
+    let insights;
     try {
       const prompt = `Company: ${company.name}. Industry: ${company.industry}. Tech: ${(company.techStack || []).join(', ')}. Open jobs: ${jobs.map((j) => j.title).slice(0, 8).join(', ')}. Skills: ${popularSkills.join(', ')}. Return JSON keys: companyGrowth, hiringTrends, popularSkills (array), futureHiring, technologyTrends, salaryTrends, careerGrowth, industryRanking, summary (2 sentences). No invented statistics.`;
-      const completion = await openai.chat.completions.create({
+      const parsed = await callJsonWithRetry(openai, {
         model: getModel(),
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.4,
         max_tokens: 700,
+        response_format: { type: 'json_object' },
+      }, {
+        label: 'companyPortalController.getPublicInsights',
+        validator: (obj) => Boolean(String(obj?.summary || '').trim()),
       });
-      const raw = completion.choices[0]?.message?.content || '';
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (jsonMatch) insights = { ...insights, ...JSON.parse(jsonMatch[0]), generatedAt: new Date() };
-    } catch { /* keep heuristic insights */ }
+      insights = {
+        popularSkills,
+        aiCompanyRating: company.stats.aiScore || 0,
+        ...parsed,
+        generatedAt: new Date(),
+      };
+    } catch (aiErr) {
+      return sendAiError(res, aiErr, 'companyPortalController.getPublicInsights');
+    }
 
     const score = Math.min(100, Math.round(
       (Math.min(jobs.length, 15) * 3)

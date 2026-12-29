@@ -52,6 +52,21 @@ async function ensureCoreIndexes(mongoose) {
 
   // TTL indexes are declared on the Recommendation and PhoneOtpState schemas.
   // Recreating the same keys here under different names causes IndexOptionsConflict.
+
+  // Ensure text and query indexes for public search models exist on fresh databases.
+  const searchModels = [
+    require('../models/Institution'),
+    require('../models/CompanyProfile'),
+    require('../models/Job'),
+    require('../models/Internship'),
+    require('../models/LibraryBook'),
+  ]
+  const indexResults = await Promise.allSettled(searchModels.map((Model) => Model.createIndexes()))
+  indexResults.forEach((res, idx) => {
+    if (res.status === 'rejected') {
+      console.warn(`[db] Search index ensure warning (${searchModels[idx].modelName}):`, res.reason?.message)
+    }
+  })
 }
 
 module.exports = { ensureCoreIndexes }

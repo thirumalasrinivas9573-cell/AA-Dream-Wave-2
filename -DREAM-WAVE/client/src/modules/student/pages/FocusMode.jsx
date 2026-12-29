@@ -29,6 +29,8 @@ export default function FocusMode() {
   } = useFocusSession()
 
   const [task, setTask] = useState(null)
+  const [openTasks, setOpenTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(false)
   const [timerMode, setTimerMode] = useState('45')
   const [finishOpen, setFinishOpen] = useState(false)
   const [note, setNote] = useState('')
@@ -43,6 +45,31 @@ export default function FocusMode() {
       .then(({ data }) => setTask(data.task || data))
       .catch(() => setError('Task not found.'))
   }, [taskIdParam, setError])
+
+  useEffect(() => {
+    if (taskIdParam || session) return
+    let cancelled = false
+    setTasksLoading(true)
+    taskApi
+      .getAll()
+      .then(({ data }) => {
+        if (cancelled) return
+        const list = data?.tasks || data?.data?.tasks || (Array.isArray(data) ? data : [])
+        const available = list.filter(
+          (item) => !item.completed && !['completed', 'done', 'archived'].includes(String(item.status || '').toLowerCase())
+        )
+        setOpenTasks(available)
+      })
+      .catch(() => {
+        if (!cancelled) setOpenTasks([])
+      })
+      .finally(() => {
+        if (!cancelled) setTasksLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [taskIdParam, session])
 
   const taskTitle = session?.taskId?.title || task?.title || 'Focus Session'
   const goalTitle = session?.goalId?.title || task?.goalId?.title
@@ -134,8 +161,73 @@ export default function FocusMode() {
               ))}
             </div>
 
-            <div className="pt-4">
-              {taskIdParam || task?._id ? (
+            <div className="pt-4 space-y-4">
+              {!taskIdParam && (
+                <div className="text-left space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-content-heading uppercase tracking-wider">
+                      Select an open task
+                    </span>
+                    {task?._id && (
+                      <button
+                        type="button"
+                        onClick={() => setTask(null)}
+                        className="text-xs font-semibold text-brand-primary hover:underline"
+                      >
+                        Clear selection
+                      </button>
+                    )}
+                  </div>
+                  {tasksLoading ? (
+                    <LoadingState label="Loading open tasks…" rows={2} />
+                  ) : openTasks.length > 0 ? (
+                    <ul className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                      {openTasks.map((item) => {
+                        const selected = task?._id === item._id
+                        return (
+                          <li key={item._id}>
+                            <button
+                              type="button"
+                              onClick={() => setTask(item)}
+                              className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                                selected
+                                  ? 'bg-brand-primary/10 border-brand-primary text-content-heading shadow-sm'
+                                  : 'bg-canvas border-divider text-content-body hover:border-brand-primary hover:text-content-heading'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold truncate">{item.title}</div>
+                                {(item.priority || item.estimatedMinutes) && (
+                                  <div className="text-[11px] text-content-muted mt-0.5">
+                                    {[item.priority && `${item.priority} priority`, item.estimatedMinutes && `${item.estimatedMinutes} min`]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="material-symbols-outlined text-[18px] text-brand-primary shrink-0">
+                                {selected ? 'radio_button_checked' : 'radio_button_unchecked'}
+                              </span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
+                    <EmptyState
+                      title="No open tasks"
+                      message="Create a task in your planner or tasks workspace to start a dedicated focus session."
+                      action={
+                        <Link to={studentPath('tasks')} className="btn btn-primary">
+                          Go to Tasks
+                        </Link>
+                      }
+                    />
+                  )}
+                </div>
+              )}
+
+              {(taskIdParam || task?._id) && (
                 <button
                   type="button"
                   disabled={starting}
@@ -144,11 +236,6 @@ export default function FocusMode() {
                 >
                   {starting ? 'Starting Session…' : 'Start Focus Timer'}
                 </button>
-              ) : (
-                <EmptyState
-                  title="No task selected"
-                  description="Open a task from the planner or tasks page to start a dedicated focus session."
-                />
               )}
             </div>
           </div>

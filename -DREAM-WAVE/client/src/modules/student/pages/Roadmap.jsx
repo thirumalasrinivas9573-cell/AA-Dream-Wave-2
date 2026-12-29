@@ -53,6 +53,8 @@ export default function Roadmap() {
   const [notFound, setNotFound] = useState(false)
   const [fallback, setFallback] = useState(false)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
+  const [failedAction, setFailedAction] = useState('')
   const [confirmGenerate, setConfirmGenerate] = useState(false)
   const [adaptPreview, setAdaptPreview] = useState(null)
   const [adaptLoading, setAdaptLoading] = useState(false)
@@ -180,6 +182,8 @@ export default function Roadmap() {
     setConfirmGenerate(false)
     setGenerating(true)
     setError('')
+    setErrorCode('')
+    setFailedAction('')
     try {
       const response = await roadmapApi.generate({ goalId: selectedGoalId })
       const normalized = normalizeRoadmap(response.data.roadmap)
@@ -190,6 +194,8 @@ export default function Roadmap() {
       setActiveTab('overview')
     } catch (requestError) {
       setError(requestError.response?.data?.message || requestError.userMessage || 'Roadmap generation failed.')
+      setErrorCode(requestError.response?.data?.code || (requestError.response?.status === 429 ? 'RATE_LIMITED' : 'AI_UNAVAILABLE'))
+      setFailedAction('generate')
     } finally {
       setGenerating(false)
     }
@@ -326,12 +332,19 @@ export default function Roadmap() {
 
         {error && (
           <ErrorState
-            title="Roadmap action failed"
+            title={
+              errorCode === 'RATE_LIMITED'
+                ? 'AI rate limit reached'
+                : errorCode === 'AI_UNAVAILABLE' || errorCode === 'AI_TIMEOUT'
+                  ? 'AI Roadmap temporarily unavailable'
+                  : 'Roadmap action failed'
+            }
             message={error}
             onRetry={() => {
               setError('')
+              setErrorCode('')
               if (selectedGoalId) {
-                if (notFound) {
+                if (failedAction === 'generate' || notFound) {
                   generate()
                 } else {
                   loadRoadmap(selectedGoalId)

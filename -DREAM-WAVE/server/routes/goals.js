@@ -1,6 +1,7 @@
 const express = require('express')
 const router  = express.Router()
 const auth    = require('../middleware/auth')
+const { requireRole } = require('../middleware/roleGuard')
 const {
   createGoal,
   getGoals,
@@ -16,6 +17,8 @@ const {
   generateAIPlan,
 } = require('../controllers/goalController')
 const intelligence = require('../controllers/goalIntelligenceController')
+
+router.use(auth, requireRole('student'))
 
 router.get('/intelligence/conflicts', auth, intelligence.getConflicts)
 router.get('/intelligence/weekly-review', auth, intelligence.getWeeklyReview)

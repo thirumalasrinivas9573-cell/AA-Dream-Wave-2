@@ -8,8 +8,12 @@ const {
 
 const commentSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  name: { type: String, required: true },
-  content: { type: String, required: true, maxlength: 500, trim: true },
+  name: { type: String, default: '' },
+  content: { type: String, required: true, maxlength: 2000, trim: true },
+  parentCommentId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  status: { type: String, enum: ['published', 'removed'], default: 'published' },
+  helpful: { type: Boolean, default: false },
+  editedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: null },
 })
@@ -31,8 +35,8 @@ const postSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    authorName: { type: String, required: true },
-    authorInitials: { type: String, required: true },
+    authorName: { type: String, default: '' },
+    authorInitials: { type: String, default: '' },
     authorRole: {
       type: String,
       enum: ['student', 'institution', 'company', 'admin'],
@@ -48,7 +52,7 @@ const postSchema = new mongoose.Schema(
     content: { type: String, required: true, trim: true, maxlength: 5000 },
     tag: {
       type: String,
-      enum: ['Achievement', 'Books', 'Goals', 'Habits', 'General'],
+      enum: ['Achievement', 'Books', 'Goals', 'Habits', 'General', 'Question', 'Resource', 'Project'],
       default: 'General',
     },
     postType: {
@@ -60,11 +64,29 @@ const postSchema = new mongoose.Schema(
     visibility: {
       type: String,
       enum: VISIBILITY,
-      default: 'public',
+      default: 'PUBLIC',
       index: true,
     },
+    status: {
+      type: String,
+      enum: ['published', 'removed', 'draft'],
+      default: 'published',
+      index: true,
+    },
+    topics: { type: [String], default: [] },
+    skills: { type: [String], default: [] },
+    projectId: { type: String, default: '' },
+    libraryBookId: { type: mongoose.Schema.Types.ObjectId, ref: 'LibraryBook', default: null },
+    groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'LearningGroup', default: null, index: true },
+    collaborationId: { type: mongoose.Schema.Types.ObjectId, ref: 'CollaborationRequest', default: null },
+    achievementRef: { type: mongoose.Schema.Types.Mixed, default: null },
+    media: { type: [mongoose.Schema.Types.Mixed], default: [] },
     linkedEntity: { type: linkedEntitySchema, default: null },
     likes: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+    likeCount: { type: Number, default: 0 },
+    saveCount: { type: Number, default: 0 },
+    viewCount: { type: Number, default: 0 },
+    acceptedCommentId: { type: mongoose.Schema.Types.ObjectId, default: null },
     reactions: {
       insight: { type: [mongoose.Schema.Types.ObjectId], default: [] },
       helpful: { type: [mongoose.Schema.Types.ObjectId], default: [] },
@@ -77,6 +99,13 @@ const postSchema = new mongoose.Schema(
   },
   { timestamps: true },
 )
+
+postSchema.pre('save', function syncCounts(next) {
+  if (this.isModified('likes')) {
+    this.likeCount = Array.isArray(this.likes) ? this.likes.length : 0
+  }
+  next()
+})
 
 postSchema.index({ createdAt: -1 })
 postSchema.index({ postType: 1, createdAt: -1 })

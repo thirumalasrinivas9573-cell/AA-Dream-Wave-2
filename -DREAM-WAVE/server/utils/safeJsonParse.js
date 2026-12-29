@@ -1,27 +1,16 @@
+const { tryParseAiJson } = require('./aiJson');
+
 /**
- * Safely parses a JSON string, extracting it with regex if necessary.
+ * Safely parses a JSON string (stripping markdown fences and extracting the first
+ * balanced JSON object or array if necessary). Returns fallback on failure.
  * @param {string} str - The string to parse.
- * @param {Object} fallback - The fallback object to return on failure.
- * @returns {Object}
+ * @param {*} fallback - The fallback value to return on failure.
+ * @returns {*}
  */
 const safeJsonParse = (str, fallback = {}) => {
   if (!str) return fallback;
-
-  try {
-    return JSON.parse(str);
-  } catch (err) {
-    console.warn("[safeJsonParse] Standard parse failed, attempting regex extraction...");
-    try {
-      // Regex to extract JSON block from string (in case of extra text around it)
-      const jsonMatch = str.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    } catch (regexErr) {
-      console.error("[safeJsonParse] Regex extraction failed:", regexErr.message);
-    }
-    return fallback;
-  }
+  const parsed = tryParseAiJson(str, null);
+  return parsed !== null ? parsed : fallback;
 };
 
 module.exports = safeJsonParse;

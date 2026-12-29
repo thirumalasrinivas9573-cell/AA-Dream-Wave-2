@@ -16,9 +16,8 @@ const OpenAI = require('openai');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
-const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
-const DEFAULT_TIMEOUT_MS = 60000;
+const DEFAULT_TIMEOUT_MS = 25000;
 const MAX_INPUT_CHARS = 32000;
 
 let _client = null;
@@ -45,11 +44,11 @@ function getApiKey() {
 }
 
 /**
- * Retrieve the active Gemini model name
+ * Retrieve the active Gemini model name from GEMINI_MODEL env var
  * @returns {string}
  */
 function getModel() {
-  return (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  return (process.env.GEMINI_MODEL || '').trim();
 }
 
 /**
@@ -78,15 +77,16 @@ function getClient() {
     return _client;
   }
 
-  const timeout = Number(process.env.OPENAI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
+  const timeout = Number(process.env.AI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
   const baseURL = getBaseUrl();
 
-  console.log(`[GeminiService] Initialized client (model: ${getModel()}, base: ${baseURL}, key: ${maskApiKey(currentKey)})`);
+  console.log(`[GeminiService] Initialized client (model: ${getModel() || 'unset'}, base: ${baseURL})`);
 
   _client = new OpenAI({
     apiKey: currentKey,
     baseURL,
     timeout,
+    maxRetries: 0,
   });
   _cachedKey = currentKey;
 

@@ -9,10 +9,12 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
   const [loading, setLoading] = useState(false)
   const [bootLoading, setBootLoading] = useState(true)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [depth, setDepth] = useState('standard')
   const abortRef = useRef(null)
   const inFlightRef = useRef(false)
+  const lastPayloadRef = useRef(null)
 
   const loadConversations = useCallback(async (force = false) => {
     try {
@@ -54,7 +56,9 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
       const created = response.conversation
       setConversations((prev) => [created, ...prev])
       setActiveId(created.id)
-      setMessages([])
+      if (!options.preserveMessages) {
+        setMessages([])
+      }
       return created
     } catch (requestError) {
       setError(requestError.userMessage || 'Could not start a conversation.')
@@ -74,6 +78,8 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
     inFlightRef.current = true
     setLoading(true)
     setError('')
+    setErrorCode('')
+    lastPayloadRef.current = { message: text, action, faith, mode, explanationDepth }
     setMessages((prev) => [...prev, { role: 'user', content: text }])
 
     if (abortRef.current) abortRef.current.abort()
@@ -82,7 +88,12 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
     try {
       let conversationId = activeId
       if (!conversationId) {
-        const created = await startConversation({ faithMode: faith, mentorMode: mode, explanationDepth })
+        const created = await startConversation({
+          faithMode: faith,
+          mentorMode: mode,
+          explanationDepth,
+          preserveMessages: true,
+        })
         conversationId = created?.id
       }
       if (!conversationId) throw new Error('Conversation unavailable')
@@ -102,23 +113,28 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
       await loadConversations(true)
       return response
     } catch (requestError) {
+      const apiCode = requestError.response?.data?.code || ''
+      const status = requestError.response?.status
+      const msg = requestError.response?.data?.message || requestError.userMessage
       if (requestError.code === 'ERR_CANCELED') {
         setError('Generation stopped.')
-      } else if (requestError.response?.status === 401) {
+        setErrorCode('')
+      } else if (status === 401) {
         setMessages((prev) => prev.slice(0, -1))
-        setError(requestError.userMessage || 'Please sign in again to use AI Mentor.')
-      } else if (requestError.response?.status === 429) {
-        setMessages((prev) => [...prev, {
-          role: 'assistant',
-          content: requestError.userMessage || 'AI rate limit. Please wait a moment.',
-        }])
-        setError(requestError.userMessage || 'AI rate limit. Please wait a moment.')
+        setError(msg || 'Please sign in again to use AI Mentor.')
+        setErrorCode('UNAUTHORIZED')
+      } else if (status === 429 || apiCode === 'RATE_LIMITED') {
+        setMessages((prev) => prev.slice(0, -1))
+        setError(msg || 'AI rate limit reached. Please wait a moment and try again.')
+        setErrorCode('RATE_LIMITED')
+      } else if (status === 503 || apiCode === 'AI_UNAVAILABLE' || apiCode === 'AI_TIMEOUT') {
+        setMessages((prev) => prev.slice(0, -1))
+        setError(msg || 'AI Mentor is temporarily unavailable. Please try again.')
+        setErrorCode(apiCode || 'AI_UNAVAILABLE')
       } else {
-        setMessages((prev) => [...prev, {
-          role: 'assistant',
-          content: requestError.userMessage || 'Mentor is temporarily unavailable. Please try again.',
-        }])
-        setError(requestError.userMessage || 'Mentor request failed.')
+        setMessages((prev) => prev.slice(0, -1))
+        setError(msg || 'Mentor request failed. Please try again.')
+        setErrorCode(apiCode || 'AI_UNAVAILABLE')
       }
       return null
     } finally {
@@ -156,6 +172,15 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
     setMessages([])
   }, [activeId])
 
+  const retryLastMessage = useCallback(() => {
+    if (lastPayloadRef.current) {
+      return sendMessage(lastPayloadRef.current)
+    }
+    setError('')
+    setErrorCode('')
+    return loadConversations(true)
+  }, [loadConversations, sendMessage])
+
   const stopGeneration = useCallback(() => {
     abortRef.current?.abort()
     inFlightRef.current = false
@@ -173,6 +198,7 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
     loading,
     bootLoading,
     error,
+    errorCode,
     suggestions,
     depth,
     setDepth,
@@ -182,6 +208,7 @@ export default function useMentor({ faithMode = 'general', mentorMode = 'general
     openConversation,
     startConversation,
     sendMessage,
+    retryLastMessage,
     renameConversation,
     pinConversation,
     saveConversationToMemory,

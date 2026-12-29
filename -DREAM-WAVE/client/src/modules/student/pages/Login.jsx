@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import PortalLoginForm from '@shared/components/auth/PortalLoginForm'
 import { setSelectedPortal } from '@shared/auth/portalSession'
 

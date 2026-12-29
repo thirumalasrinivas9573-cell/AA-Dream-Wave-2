@@ -1,6 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import StudentLayout from '../layouts/StudentLayout'
+import { ErrorState } from '@shared/components/ui'
 import { lessonApi } from '@shared/services/api'
 import MessageRenderer from '../components/MessageRenderer'
 import AIOrb from '@shared/components/animations/AIOrb'
@@ -80,6 +81,24 @@ function MindMap({ data }) {
 }
 
 // ── Quiz component ────────────────────────────────────────────────────────────
+function getCorrectOptionIndex(q) {
+  if (q?.type === 'true_false') {
+    if (typeof q.correct === 'boolean') return q.correct ? 0 : 1
+    if (typeof q.correct === 'number') return q.correct === 0 ? 0 : 1
+    if (typeof q.correct === 'string') {
+      const norm = q.correct.trim().toLowerCase()
+      if (norm === 'true' || norm === '0') return 0
+      if (norm === 'false' || norm === '1') return 1
+    }
+    if (typeof q.correctAnswer === 'boolean') return q.correctAnswer ? 0 : 1
+    if (typeof q.correctAnswer === 'string') {
+      return q.correctAnswer.trim().toLowerCase() === 'false' ? 1 : 0
+    }
+    return 0
+  }
+  return typeof q?.correct === 'number' ? q.correct : Number(q?.correct) || 0
+}
+
 function QuizEngine({ questions, onComplete }) {
   const [current, setCurrent] = useState(0)
   const [answers, setAnswers]  = useState({})
@@ -87,12 +106,9 @@ function QuizEngine({ questions, onComplete }) {
   const [score, setScore]      = useState(null)
 
   const q = questions[current]
+  const correctIdx = getCorrectOptionIndex(q)
   const isAnswered = revealed[current]
-  const isCorrect  = isAnswered && (
-    q.type === 'true_false'
-      ? answers[current] === (q.correct ? 0 : 1)
-      : answers[current] === q.correct
-  )
+  const isCorrect  = isAnswered && answers[current] === correctIdx
 
   const opts = q.type === 'true_false' ? ['True', 'False'] : (q.options || [])
 
@@ -105,12 +121,10 @@ function QuizEngine({ questions, onComplete }) {
   const next = () => {
     if (current < questions.length - 1) { setCurrent(c => c + 1) }
     else {
-      const correct = questions.filter((q, i) => {
-        const ans = answers[i]
-        return q.type === 'true_false' ? ans === (q.correct ? 0 : 1) : ans === q.correct
-      }).length
-      setScore(Math.round(correct / questions.length * 100))
-      onComplete && onComplete(Math.round(correct / questions.length * 100))
+      const correct = questions.filter((item, i) => answers[i] === getCorrectOptionIndex(item)).length
+      const finalScore = Math.round((correct / questions.length) * 100)
+      setScore(finalScore)
+      onComplete && onComplete(finalScore)
     }
   }
 
@@ -148,7 +162,7 @@ function QuizEngine({ questions, onComplete }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
           {opts.map((opt, i) => {
             const isSelected = answers[current] === i
-            const isRight    = i === q.correct
+            const isRight    = i === correctIdx
             let bg = 'rgba(255,255,255,0.04)'
             let border = 'var(--border)'
             if (isAnswered) {
@@ -409,6 +423,7 @@ export default function Learn() {
   const [lesson, setLesson]       = useState(null)
   const [generating, setGen]      = useState(false)
   const [error, setError]         = useState('')
+  const [errorCode, setErrorCode] = useState('')
   const [activeScene, setScene]   = useState(0)
   const [activeTab, setTab]       = useState('lesson')
   const [quizScore, setQuizScore] = useState(null)
@@ -435,7 +450,7 @@ export default function Learn() {
   const generate = async (e) => {
     e?.preventDefault()
     if (!topic.trim()) return
-    setGen(true); setError(''); setLesson(null); setScene(0); setTab('lesson'); setOrbState('thinking')
+    setGen(true); setError(''); setErrorCode(''); setLesson(null); setScene(0); setTab('lesson'); setOrbState('thinking')
     try {
       const { data } = await lessonApi.generate({ topic: topic.trim(), category, difficulty })
       setLesson(data.lesson)
@@ -443,6 +458,7 @@ export default function Learn() {
       setTimeout(() => setOrbState('idle'), 3000)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to generate lesson.')
+      setErrorCode(err.response?.data?.code || (err.response?.status === 429 ? 'RATE_LIMITED' : 'AI_UNAVAILABLE'))
       setOrbState('idle')
     }
     setGen(false)
@@ -451,6 +467,8 @@ export default function Learn() {
   const generateScript = async () => {
     if (!topic.trim() && !lesson) return
     setGenScript(true)
+    setError('')
+    setErrorCode('')
     try {
       const { data } = await lessonApi.videoScript({
         topic: topic.trim() || lesson?.title || '',
@@ -459,7 +477,10 @@ export default function Learn() {
       })
       setVideoScript(data.script)
       setTab('videoscript')
-    } catch {}
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to generate video script.')
+      setErrorCode(err.response?.data?.code || (err.response?.status === 429 ? 'RATE_LIMITED' : 'AI_UNAVAILABLE'))
+    }
     setGenScript(false)
   }
 
@@ -515,7 +536,21 @@ export default function Learn() {
           </button>
         </form>
 
-        {error && <div className="alert alert-error" style={{ marginTop: 12 }}>⚠️ {error}</div>}
+        {error && (
+          <div style={{ marginTop: 12 }}>
+            <ErrorState
+              title={
+                errorCode === 'RATE_LIMITED'
+                  ? 'AI rate limit reached'
+                  : errorCode === 'AI_UNAVAILABLE' || errorCode === 'AI_TIMEOUT'
+                    ? 'AI Lesson Studio temporarily unavailable'
+                    : 'Lesson generation failed'
+              }
+              message={error}
+              onRetry={() => generate()}
+            />
+          </div>
+        )}
 
         {/* Suggestions */}
         {!lesson && suggestions.length > 0 && (
@@ -561,7 +596,7 @@ export default function Learn() {
               animate={{ opacity: 1, scale: 1 }}
               style={{
                 marginBottom: 16,
-                background: `linear-gradient(135deg, ${diffColor}20, #F3EEFA)`,
+                background: `linear-gradient(135deg, ${diffColor}20, var(--bg-surface))`,
                 border: `1px solid ${diffColor}55`,
                 borderRadius: 'var(--r-xl)',
                 padding: '18px 22px',
@@ -591,10 +626,10 @@ export default function Learn() {
                 </div>
               </div>
               <div style={{ flex: 1, minWidth: 180 }}>
-                <div style={{ fontWeight: 800, fontSize: '1rem', color: '#3A3153', marginBottom: 2 }}>
+                <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-heading)', marginBottom: 2 }}>
                   {lesson.title}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#5D5477', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-body)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <span>⏱ {lesson.totalDuration}</span>
                   <span>🎬 {(lesson.scenes||[]).length} Scenes</span>
                   <span>❓ {(lesson.quiz||[]).length} Questions</span>
@@ -626,8 +661,8 @@ export default function Learn() {
                 onClick={() => setVideoMode(false)}
                 style={{
                   padding: '10px 18px', borderRadius: 12,
-                  border: '1px solid rgba(139,132,163,0.2)',
-                  background: '#FFFFFF', color: '#5D5477',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)', color: 'var(--text-body)',
                   cursor: 'pointer', fontSize: '0.875rem', fontWeight: 600,
                   fontFamily: 'Inter, sans-serif', flexShrink: 0,
                 }}
@@ -644,15 +679,15 @@ export default function Learn() {
                 onClick={() => setVideoMode(false)}
                 style={{
                   padding: '7px 16px', borderRadius: 9,
-                  border: '1px solid rgba(139,132,163,0.2)',
-                  background: '#FFFFFF', color: '#5D5477',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)', color: 'var(--text-body)',
                   cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600,
                   fontFamily: 'Inter, sans-serif',
                 }}
               >
                 ← Back to Text Mode
               </button>
-              <span style={{ fontSize: '0.72rem', color: '#8B84A3' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                 🎬 {(lesson.scenes||[]).length} Scenes · {lesson.totalDuration}
               </span>
               <span className="badge badge-purple" style={{ fontSize: '0.65rem' }}>Canvas Animation</span>
@@ -739,7 +774,7 @@ export default function Learn() {
             </div>
 
             {/* Main content area */}
-            <div>
+            <div className="lg:col-span-2">
               <AnimatePresence mode="wait">
                 {activeTab === 'lesson' && <ActiveScene key="scene" scene={(lesson.scenes || [])[activeScene] || {}} lessonColor={diffColor} onSceneComplete={handleSceneComplete} />}
 

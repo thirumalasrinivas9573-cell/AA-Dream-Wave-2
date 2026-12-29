@@ -16,6 +16,8 @@ const Review = require('../models/Review');
 const LibraryBook = require('../models/LibraryBook');
 const { getInstitutionForUser, ensureUniqueSlug, paginate, cleanPromotionInput } = require('../utils/portalHelpers');
 const { openai, getModel } = require('../utils/openaiClient');
+const { callJsonWithRetry } = require('../utils/aiJson');
+const { sendAiError } = require('../utils/aiError');
 
 const fail = (res, err, status = 500) => {
   const statusCode = err.statusCode || status;
@@ -485,23 +487,27 @@ exports.getCourseInsights = async (req, res) => {
     const inst = await requireInstitution(req);
     const course = await Course.findOne({ _id: req.params.id, institutionId: inst._id });
     if (!course) return res.status(404).json({ success: false, message: 'Course not found' });
-    if (course.aiInsights?.summary) {
+    const cachedSummary = String(course.aiInsights?.summary || '').trim();
+    if (cachedSummary && cachedSummary !== 'AI insights pending configuration.') {
       return res.json({ success: true, insights: course.aiInsights, course });
     }
     const prompt = `Analyze this academic course for career insights. Course: ${course.title}. Description: ${course.description}. Skills: ${(course.skills || []).join(', ')}. Return JSON with: popularity (0-100), salaryRank (0-100), demandScore (0-100), summary (2 sentences), industryDemand, futureScope, competitionLevel, careerPaths (array), requiredSkills (array).`;
-    let insights = { popularity: 50, salaryRank: 50, demandScore: 50, summary: 'AI insights pending configuration.' };
+    let insights = null;
     try {
-      const completion = await openai.chat.completions.create({
+      const parsed = await callJsonWithRetry(openai, {
         model: getModel(),
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.4,
         max_tokens: 1000,
+        response_format: { type: 'json_object' },
+      }, {
+        label: 'institutionController.getCourseInsights',
+        validator: (obj) => Boolean(String(obj?.summary || '').trim()),
       });
-      const raw = completion.choices[0]?.message?.content || '';
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (jsonMatch) insights = { ...insights, ...JSON.parse(jsonMatch[0]) };
-      else insights.summary = raw.slice(0, 300);
-    } catch { /* fallback */ }
+      insights = { popularity: 50, salaryRank: 50, demandScore: 50, ...parsed };
+    } catch (aiErr) {
+      return sendAiError(res, aiErr, 'institutionController.getCourseInsights');
+    }
     course.aiInsights = insights;
     course.industryDemand = insights.industryDemand || course.industryDemand;
     course.futureScope = insights.futureScope || course.futureScope;
@@ -700,37 +706,30 @@ exports.getPublicInsights = async (req, res) => {
 
     const courseTitles = courses.map((c) => c.title).slice(0, 8);
     const topPackages = placements.map((p) => `${p.company}: ₹${p.package}`).slice(0, 5);
-    let insights = {
-      bestCourses: courseTitles.slice(0, 5),
-      trendingPrograms: courseTitles.slice(0, 3),
-      industryDemand: courses[0]?.industryDemand || 'Based on enrolled programs and placement partners.',
-      placementForecast: inst.stats.placementRate
-        ? `Current recorded placement rate is ${inst.stats.placementRate}%. Highest package ₹${inst.stats.highestPackage || 0}.`
-        : 'Placement forecast will improve as placement records are added.',
-      salaryOutlook: inst.stats.averagePackage
-        ? `Average package on record: ₹${inst.stats.averagePackage}. Top: ${topPackages.join('; ') || 'n/a'}.`
-        : 'Salary outlook unavailable until placement packages are recorded.',
-      futureSkills: [...new Set(courses.flatMap((c) => c.skills || []))].slice(0, 8),
-      admissionCompetition: courses.some((c) => c.competitionLevel)
-        ? courses.map((c) => `${c.title}: ${c.competitionLevel}`).slice(0, 5).join('; ')
-        : 'Competition levels appear as courses add eligibility and seat data.',
-      careerOpportunities: [...new Set(courses.flatMap((c) => c.careerPaths || []))].slice(0, 8),
-      summary: `${inst.name} offers ${courses.length} active programs with ${placements.length} placement records on Dream Wave.`,
-      generatedAt: new Date(),
-    };
-
+    let insights;
     try {
       const prompt = `Institution: ${inst.name}. Type: ${inst.institutionType}. Courses: ${courseTitles.join(', ')}. Placements: ${topPackages.join(', ')}. Placement rate: ${inst.stats.placementRate}%. Return JSON with keys: bestCourses (array), trendingPrograms (array), industryDemand, placementForecast, salaryOutlook, futureSkills (array), admissionCompetition, careerOpportunities (array), summary (2 sentences).`;
-      const completion = await openai.chat.completions.create({
+      const parsed = await callJsonWithRetry(openai, {
         model: getModel(),
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.4,
         max_tokens: 1200,
+        response_format: { type: 'json_object' },
+      }, {
+        label: 'institutionController.getPublicInsights',
+        validator: (obj) => Boolean(String(obj?.summary || '').trim()),
       });
-      const raw = completion.choices[0]?.message?.content || '';
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (jsonMatch) insights = { ...insights, ...JSON.parse(jsonMatch[0]), generatedAt: new Date() };
-    } catch { /* keep heuristic insights — no fake numbers */ }
+      insights = {
+        bestCourses: courseTitles.slice(0, 5),
+        trendingPrograms: courseTitles.slice(0, 3),
+        futureSkills: [...new Set(courses.flatMap((c) => c.skills || []))].slice(0, 8),
+        careerOpportunities: [...new Set(courses.flatMap((c) => c.careerPaths || []))].slice(0, 8),
+        ...parsed,
+        generatedAt: new Date(),
+      };
+    } catch (aiErr) {
+      return sendAiError(res, aiErr, 'institutionController.getPublicInsights');
+    }
 
     inst.aiInsights = insights;
     // AI rating from real metrics

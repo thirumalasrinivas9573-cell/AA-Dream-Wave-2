@@ -16,7 +16,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a78bfa;
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -57,11 +57,11 @@
 }
 
 .dw-intel-panel {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-card);
 }
 
 .dw-intel-panel__header {
@@ -70,8 +70,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface-secondary);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .dw-intel-panel__title h2 {
@@ -123,8 +123,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(139, 92, 246, 0.18);
-  color: #ddd6fe;
+  background: var(--primary-soft);
+  color: var(--primary-text);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -166,8 +166,8 @@
 .dw-intel-recs__row:focus-visible,
 .dw-intel-actions__btn:hover,
 .dw-intel-actions__btn:focus-visible {
-  border-color: rgba(139, 92, 246, 0.55);
-  background: rgba(139, 92, 246, 0.08);
+  border-color: var(--border-focus);
+  background: var(--primary-soft);
 }
 
 .dw-intel-recs small,
@@ -222,7 +222,7 @@
   max-width: 18px;
   min-height: 4px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #a78bfa, #6366f1);
+  background: linear-gradient(180deg, var(--primary), var(--secondary));
 }
 
 .dw-intel-weekly__bar small {
@@ -240,14 +240,14 @@
 .dw-intel-tags span {
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(99, 102, 241, 0.14);
-  color: #c7d2fe;
+  background: var(--primary-soft);
+  color: var(--primary-text);
   font-size: 0.75rem;
 }
 
 .dw-intel-tags--topics span {
-  background: rgba(16, 185, 129, 0.14);
-  color: #a7f3d0;
+  background: var(--success-soft);
+  color: var(--success-text);
 }
 
 .dw-intel-insight-grid {
@@ -278,7 +278,7 @@
 .dw-intel-insight header span {
   font-size: 0.65rem;
   text-transform: uppercase;
-  color: #a78bfa;
+  color: var(--primary);
 }
 
 .dw-intel-insight__value {
@@ -345,10 +345,10 @@
   color: var(--text-muted);
 }
 
-.dw-intel-progress--purple { border-color: rgba(139, 92, 246, 0.35); }
-.dw-intel-progress--blue { border-color: rgba(59, 130, 246, 0.35); }
-.dw-intel-progress--green { border-color: rgba(16, 185, 129, 0.35); }
-.dw-intel-progress--amber { border-color: rgba(245, 158, 11, 0.35); }
+.dw-intel-progress--purple { border-color: color-mix(in srgb, var(--primary) 40%, var(--border-subtle)); }
+.dw-intel-progress--blue { border-color: var(--info-border); }
+.dw-intel-progress--green { border-color: var(--success-border); }
+.dw-intel-progress--amber { border-color: var(--warning-border); }
 
 @media (max-width: 1100px) {
   .dw-intelligence__layout {
@@ -413,11 +413,11 @@
   gap: 2px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  border: 1px solid var(--border-subtle);
 }
 
 .dw-intel-learning__gaps li[data-state="NOT_STARTED"] {
-  border-color: rgba(245, 158, 11, 0.35);
+  border-color: var(--warning-border);
 }
 
 .dw-intel-learning__gaps span {
@@ -434,8 +434,8 @@
 .dw-learning-intel__hero {
   padding: 16px;
   border-radius: 14px;
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(255, 255, 255, 0.02));
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border-subtle));
+  background: linear-gradient(135deg, var(--primary-soft), var(--bg-surface));
 }
 
 .dw-learning-intel__hero h3 {
@@ -456,7 +456,7 @@
 .dw-learning-intel__grid section {
   padding: 12px;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  border: 1px solid var(--border-subtle);
 }
 
 .dw-learning-intel__grid h4 {
@@ -489,14 +489,15 @@
   display: inline-block;
   padding: 8px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
   text-decoration: none;
-  color: inherit;
+  color: var(--text-heading);
   font-size: 0.85rem;
 }
 
 .dw-learning-intel__prompts a:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -515,8 +516,8 @@
 .dw-brain__focus {
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid var(--border-subtle);
+  background: var(--primary-soft);
 }
 
 .dw-brain__focus h3 {
@@ -535,9 +536,9 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.35);
-  color: inherit;
+  border: 1px solid var(--border-input, var(--border-subtle));
+  background: var(--bg-input, var(--bg-surface-elevated));
+  color: var(--text-heading);
   resize: vertical;
 }
 
@@ -548,9 +549,9 @@
 }
 
 .dw-brain__examples button {
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: transparent;
-  color: inherit;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-heading);
   border-radius: 999px;
   padding: 6px 10px;
   font-size: 0.78rem;
@@ -567,7 +568,8 @@
 .dw-brain__result {
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
 }
 
 .dw-brain__label {
@@ -589,20 +591,20 @@
 }
 
 .dw-brain__error {
-  color: #f87171;
+  color: var(--error-text);
 }
 
 .dw-brain__conflict {
   margin-top: 10px;
   padding: 10px;
   border-radius: 10px;
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-soft);
 }
 
 .dw-brain button:focus-visible,
 .dw-brain textarea:focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.7);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -610,36 +612,4 @@
   .dw-brain__examples button {
     width: 100%;
   }
-}
-
-/* ══ DARK MODE OVERRIDES — restore original dark panel look ══════════════════ */
-.dark .dw-intel-panel {
-  background: rgba(17, 22, 37, 0.9);
-  border-color: rgba(148, 163, 184, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-.dark .dw-intel-panel__header {
-  background: rgba(11, 18, 29, 0.6);
-  border-bottom-color: rgba(148, 163, 184, 0.1);
-}
-
-.dark .dw-intel-recs__row,
-.dark .dw-intel-actions__btn {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.dark .dw-intel-learning__stats article {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.dark .dw-intel-insight {
-  border-color: rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.dark .dw-intel-progress {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(255, 255, 255, 0.02);
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import StudentLayout from '../layouts/StudentLayout'
 import { goalApi, taskApi, reportApi, communityApi } from '@shared/services/api'
-import { AnimatedStat, HBar } from '../components/AnimatedChart'
+import { HBar } from '../components/AnimatedChart'
 
 export default function AnalyticsPage() {
   const [goals, setGoals] = useState([])
@@ -67,7 +67,7 @@ export default function AnalyticsPage() {
           <div className="flex items-center gap-3">
             <Link
               to="/student/reports"
-              className="h-10 px-4 rounded-xl flex items-center gap-2 text-xs font-semibold text-content-heading bg-surface border border-divider hover:border-brand-primary transition-all shadow-xs"
+              className="h-10 px-4 rounded-xl flex items-center gap-2 text-xs font-semibold text-content-heading bg-surface border border-divider hover:border-brand-primary transition-all shadow-sm"
             >
               <span className="material-symbols-outlined text-[18px] text-brand-primary">description</span>
               <span>Open R&D Reports</span>
@@ -96,7 +96,7 @@ export default function AnalyticsPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  className="p-5 rounded-stitch bg-surface border border-divider shadow-xs hover:border-brand-primary transition-all flex flex-col justify-between"
+                  className="p-5 rounded-stitch bg-surface border border-divider shadow-sm hover:border-brand-primary transition-all flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-content-muted">{m.label}</span>
@@ -113,7 +113,7 @@ export default function AnalyticsPage() {
             </section>
 
             {/* Activity Mix Chart Section */}
-            <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+            <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-heading font-bold text-lg text-content-heading">Activity Mix & Metrics</h3>

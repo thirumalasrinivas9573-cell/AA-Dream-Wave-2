@@ -3,6 +3,7 @@ const progressEngine = require('../services/progressEngine')
 const { validateRoadmapPayload } = require('../services/roadmapValidator')
 const Goal = require('../models/Goal')
 const Roadmap = require('../models/Roadmap')
+const { sendAiError } = require('../utils/aiError')
 
 const fail = (res, status, message, code = 'GOAL_INTELLIGENCE_ERROR') => res.status(status).json({ success: false, code, message })
 
@@ -11,8 +12,7 @@ exports.suggestGoal = async (req, res) => {
     const data = await goalIntelligence.suggestGoal(req.user._id, req.body || {})
     return res.json({ success: true, data })
   } catch (error) {
-    console.error('[goalIntelligence.suggestGoal]', error.message)
-    return fail(res, error.statusCode || 500, error.message)
+    return sendAiError(res, error, 'goalIntelligence.suggestGoal')
   }
 }
 
@@ -21,7 +21,7 @@ exports.clarifyGoal = async (req, res) => {
     const data = await goalIntelligence.clarifyGoal(req.body || {})
     return res.json({ success: true, data })
   } catch (error) {
-    return fail(res, error.statusCode || 500, error.message)
+    return sendAiError(res, error, 'goalIntelligence.clarifyGoal')
   }
 }
 
@@ -77,7 +77,7 @@ exports.adaptRoadmapPreview = async (req, res) => {
     const data = await goalIntelligence.suggestRoadmapAdaptation(req.user._id, req.params.goalId)
     return res.json({ success: true, data })
   } catch (error) {
-    return fail(res, error.statusCode || 500, error.message)
+    return sendAiError(res, error, 'goalIntelligence.adaptRoadmapPreview')
   }
 }
 
@@ -95,7 +95,7 @@ exports.suggestTasks = async (req, res) => {
     const data = await goalIntelligence.suggestTasks(req.user._id, req.params.goalId, req.body || {})
     return res.json({ success: true, data })
   } catch (error) {
-    return fail(res, error.statusCode || 500, error.message)
+    return sendAiError(res, error, 'goalIntelligence.suggestTasks')
   }
 }
 

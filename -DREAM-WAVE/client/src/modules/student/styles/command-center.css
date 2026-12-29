@@ -16,14 +16,14 @@
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8C7AE6;
+  color: var(--primary);
   font-weight: 700;
 }
 
 .dw-cmd__hero h1 {
   margin: 0 0 6px;
   font-size: clamp(1.45rem, 2.4vw, 2rem);
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-cmd__hero p,
@@ -31,7 +31,7 @@
 .dw-cmd__note,
 .dw-cmd__list p {
   margin: 0;
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-cmd__hero-actions,
@@ -45,15 +45,15 @@
 .dw-cmd__panel {
   padding: 14px 16px;
   border-radius: 14px;
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(140, 122, 230, 0.08);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .dw-cmd__panel h2 {
   margin: 0 0 10px;
   font-size: 1.05rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-cmd__panel textarea {
@@ -61,9 +61,9 @@
   margin-top: 4px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(139, 132, 163, 0.22);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px solid var(--border-input, var(--border-subtle));
+  background: var(--bg-input, var(--bg-surface-elevated));
+  color: var(--text-heading);
   resize: vertical;
 }
 
@@ -77,9 +77,9 @@
 }
 
 .dw-cmd__chip {
-  border: 1px solid rgba(139, 132, 163, 0.22);
-  background: #F3EEFA;
-  color: #3A3153;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-heading);
   border-radius: 999px;
   padding: 6px 12px;
   cursor: pointer;
@@ -88,21 +88,21 @@
 
 .dw-cmd__chip:hover,
 .dw-cmd__chip:focus-visible {
-  border-color: rgba(140, 122, 230, 0.55);
-  background: rgba(140, 122, 230, 0.15);
+  border-color: var(--border-focus);
+  background: var(--primary-soft);
 }
 
 .dw-cmd__primary h3 {
   margin: 4px 0 8px;
   font-size: 1.2rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-cmd__label {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #8B84A3;
+  color: var(--text-muted);
 }
 
 .dw-cmd__alts,
@@ -118,9 +118,9 @@
 .dw-cmd__list li {
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(139, 132, 163, 0.15);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-heading);
 }
 
 .dw-cmd__grid {
@@ -148,7 +148,7 @@
 .dw-cmd button:focus-visible,
 .dw-cmd textarea:focus-visible,
 .dw-cmd a:focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.7);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 

@@ -30,23 +30,36 @@ export default function useFocusSession() {
       setElapsedSeconds(0)
       return
     }
+    if (activeSession.startedAt) {
+      const start = new Date(activeSession.startedAt).getTime()
+      if (!Number.isNaN(start)) {
+        const endOrNow =
+          activeSession.status === 'paused' && activeSession.pausedAt
+            ? new Date(activeSession.pausedAt).getTime()
+            : Date.now()
+        const elapsed = Math.floor((endOrNow - start) / 1000) - (activeSession.pausedDurationSeconds || 0)
+        setElapsedSeconds(Math.max(0, elapsed))
+        return
+      }
+    }
     if (activeSession.elapsedSeconds != null) {
-      setElapsedSeconds(activeSession.elapsedSeconds)
+      const extra =
+        activeSession.status === 'active' && activeSession._syncedAt
+          ? Math.floor((Date.now() - activeSession._syncedAt) / 1000)
+          : 0
+      setElapsedSeconds(Math.max(0, activeSession.elapsedSeconds + extra))
       return
     }
-    const start = new Date(activeSession.startedAt).getTime()
-    let elapsed = Math.floor((Date.now() - start) / 1000)
-    elapsed -= activeSession.pausedDurationSeconds || 0
-    if (activeSession.status === 'paused' && activeSession.pausedAt) {
-      elapsed -= Math.floor((Date.now() - new Date(activeSession.pausedAt).getTime()) / 1000)
-    }
-    setElapsedSeconds(Math.max(0, elapsed))
+    setElapsedSeconds(0)
   }, [])
+
+  const attachSyncTimestamp = (rawSession) =>
+    rawSession ? { ...rawSession, _syncedAt: Date.now() } : null
 
   const loadActive = useCallback(async () => {
     setError('')
     try {
-      const active = await plannerService.getActiveFocus()
+      const active = attachSyncTimestamp(await plannerService.getActiveFocus())
       setSession(active)
       sessionRef.current = active
       syncElapsed(active)
@@ -77,28 +90,31 @@ export default function useFocusSession() {
       timerMode,
       plannedDurationMinutes: plannedDurationMinutes ?? (TIMER_PRESETS[timerMode] ? TIMER_PRESETS[timerMode] / 60 : 0),
     })
-    setSession(data.session)
-    sessionRef.current = data.session
-    syncElapsed(data.session)
+    const nextSession = attachSyncTimestamp(data.session)
+    setSession(nextSession)
+    sessionRef.current = nextSession
+    syncElapsed(nextSession)
     return data
   }, [syncElapsed])
 
   const pause = useCallback(async () => {
     if (!session?._id) return null
     const data = await plannerService.pauseFocus(session._id)
-    setSession(data.session)
-    sessionRef.current = data.session
-    syncElapsed(data.session)
-    return data.session
+    const nextSession = attachSyncTimestamp(data.session)
+    setSession(nextSession)
+    sessionRef.current = nextSession
+    syncElapsed(nextSession)
+    return nextSession
   }, [session, syncElapsed])
 
   const resume = useCallback(async () => {
     if (!session?._id) return null
     const data = await plannerService.resumeFocus(session._id)
-    setSession(data.session)
-    sessionRef.current = data.session
-    syncElapsed(data.session)
-    return data.session
+    const nextSession = attachSyncTimestamp(data.session)
+    setSession(nextSession)
+    sessionRef.current = nextSession
+    syncElapsed(nextSession)
+    return nextSession
   }, [session, syncElapsed])
 
   const complete = useCallback(async ({ note, distractionNote, markTaskComplete } = {}) => {

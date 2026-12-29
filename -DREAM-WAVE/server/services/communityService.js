@@ -1,6 +1,10 @@
 const mongoose = require('mongoose')
 const Post = require('../models/Post')
 const CommunityFollow = require('../models/CommunityFollow')
+const StudentFollow = require('../models/StudentFollow')
+const StudentBlock = require('../models/StudentBlock')
+const StudentProfile = require('../models/StudentProfile')
+const Bookmark = require('../models/Bookmark')
 const CollaborationRequest = require('../models/CollaborationRequest')
 const CommunityReport = require('../models/CommunityReport')
 const User = require('../models/User')
@@ -60,13 +64,19 @@ async function resolveAuthorContext(user) {
   return base
 }
 
-function canViewPost(post, viewerId, followingUserIds = new Set()) {
+function text(value, maxLen = 500) {
+  if (value === undefined || value === null) return ''
+  return String(value).replace(/\s+/g, ' ').trim().slice(0, maxLen)
+}
+
+function canViewPostSync(post, viewerId, followingUserIds = new Set()) {
   const authorId = post.userId?.toString()
   const viewer = viewerId?.toString()
-  if (!viewer) return post.visibility === 'public'
+  const vis = String(post.visibility || 'public').toLowerCase()
+  if (!viewer) return vis === 'public'
   if (authorId === viewer) return true
 
-  switch (post.visibility) {
+  switch (vis) {
     case 'private':
       return false
     case 'followers':
@@ -76,6 +86,41 @@ function canViewPost(post, viewerId, followingUserIds = new Set()) {
     default:
       return true
   }
+}
+
+function canViewPost(post, viewerId, followingUserIds) {
+  // 3-arg synchronous call (internal Lasya callers)
+  if (followingUserIds instanceof Set) {
+    return canViewPostSync(post, viewerId, followingUserIds)
+  }
+  // 2-arg async call (student communityController)
+  return (async () => {
+    const authorId = post?.userId?.toString()
+    const viewer = viewerId?.toString()
+    const vis = String(post?.visibility || 'public').toLowerCase()
+    if (!viewer) return vis === 'public'
+    if (authorId === viewer) return true
+
+    const blocked = await StudentBlock.exists({
+      $or: [
+        { blockerId: viewerId, blockedId: post.userId },
+        { blockerId: post.userId, blockedId: viewerId },
+      ],
+    })
+    if (blocked) return false
+    if (vis === 'private') return false
+    if (vis === 'followers') {
+      const following = await StudentFollow.exists({ followerId: viewerId, followingId: post.userId })
+      if (following) return true
+      const communityFollow = await CommunityFollow.exists({
+        followerUserId: viewerId,
+        targetType: 'user',
+        targetId: post.userId,
+      })
+      return Boolean(communityFollow)
+    }
+    return true
+  })()
 }
 
 function serializeReactions(post, viewerId) {
@@ -781,7 +826,265 @@ async function getPostAiSuggestions(user, postId) {
   return buildFeedSuggestions(post)
 }
 
+async function getFollowingIds(viewerId) {
+  if (!viewerId) return []
+  const [studentFollows, communityFollows] = await Promise.all([
+    StudentFollow.find({ followerId: viewerId }).select('followingId').lean(),
+    CommunityFollow.find({ followerUserId: viewerId, targetType: 'user' }).select('targetId').lean(),
+  ])
+  const ids = new Set()
+  for (const f of studentFollows) if (f.followingId) ids.add(String(f.followingId))
+  for (const f of communityFollows) if (f.targetId) ids.add(String(f.targetId))
+  return [...ids].map((id) => oid(id))
+}
+
+async function getBlockedIds(viewerId) {
+  if (!viewerId) return []
+  const blocks = await StudentBlock.find({
+    $or: [{ blockerId: viewerId }, { blockedId: viewerId }],
+  }).lean()
+  const ids = new Set()
+  const me = String(viewerId)
+  for (const b of blocks) {
+    const a = String(b.blockerId)
+    const c = String(b.blockedId)
+    if (a !== me) ids.add(a)
+    if (c !== me) ids.add(c)
+  }
+  return [...ids].map((id) => oid(id))
+}
+
+function visibilityFilter(viewerId, followingIds = [], blockedIds = []) {
+  const publicValues = ['PUBLIC', 'public', 'shared']
+  const followerValues = ['FOLLOWERS', 'followers']
+  const clauses = [{ visibility: { $in: publicValues } }]
+  if (viewerId) {
+    clauses.push({ userId: viewerId })
+    if (followingIds.length) {
+      clauses.push({ visibility: { $in: followerValues }, userId: { $in: followingIds } })
+    }
+  }
+  const filter = {
+    status: { $ne: 'removed' },
+    $or: clauses,
+  }
+  if (blockedIds.length) {
+    filter.userId = { $nin: blockedIds }
+  }
+  return filter
+}
+
+async function attachAuthors(posts = []) {
+  if (!posts.length) return []
+  const userIds = [...new Set(posts.map((p) => String(p.userId)).filter(Boolean))]
+  const [users, profiles] = await Promise.all([
+    User.find({ _id: { $in: userIds } }).select('name role profileImage').lean(),
+    StudentProfile.find({ userId: { $in: userIds } }).select('userId username displayName headline profilePhoto').lean(),
+  ])
+  const userMap = new Map(users.map((u) => [String(u._id), u]))
+  const profileMap = new Map(profiles.map((p) => [String(p.userId), p]))
+
+  return posts.map((raw) => {
+    const post = raw.toObject ? raw.toObject() : { ...raw }
+    const uid = String(post.userId || '')
+    const u = userMap.get(uid)
+    const prof = profileMap.get(uid)
+    const displayName = prof?.displayName || u?.name || post.authorName || 'Student'
+    return {
+      ...post,
+      authorName: displayName,
+      authorInitials: post.authorInitials || authorInitials(displayName),
+      author: {
+        userId: uid,
+        name: displayName,
+        username: prof?.username || '',
+        headline: prof?.headline || '',
+        profilePhoto: prof?.profilePhoto || u?.profileImage || '',
+        role: u?.role || post.authorRole || 'student',
+      },
+    }
+  })
+}
+
+async function attachEngagement(posts = [], viewerId = null) {
+  if (!posts.length) return []
+  const uid = viewerId ? String(viewerId) : ''
+  const postIds = posts.map((p) => p._id).filter(Boolean)
+  const savedSet = new Set()
+  if (viewerId && postIds.length) {
+    const bookmarks = await Bookmark.find({
+      studentId: viewerId,
+      targetType: 'post',
+      targetId: { $in: postIds },
+    }).select('targetId').lean()
+    for (const b of bookmarks) savedSet.add(String(b.targetId))
+  }
+
+  return posts.map((post) => {
+    const likes = Array.isArray(post.likes) ? post.likes : []
+    const comments = Array.isArray(post.comments) ? post.comments.filter((c) => c.status !== 'removed') : []
+    const likedByMe = uid ? likes.some((id) => String(id) === uid) : false
+    const savedByMe = uid
+      ? savedSet.has(String(post._id)) || (post.bookmarkedBy || []).some((id) => String(id) === uid)
+      : false
+    return {
+      ...post,
+      likeCount: typeof post.likeCount === 'number' && post.likeCount > likes.length ? post.likeCount : likes.length,
+      commentCount: comments.length,
+      likedByMe,
+      savedByMe,
+      isMine: uid ? String(post.userId) === uid : false,
+    }
+  })
+}
+
+async function fetchFeed({ viewerId, tab = 'for-you', postType, topic, groupId, limit = 20, cursor } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50)
+  const [followingIds, blockedIds] = await Promise.all([
+    getFollowingIds(viewerId),
+    getBlockedIds(viewerId),
+  ])
+  const followingSet = new Set(followingIds.map((id) => String(id)))
+  const baseFilter = visibilityFilter(viewerId, followingIds, blockedIds)
+
+  const andClauses = [baseFilter]
+  if (cursor && !Number.isNaN(new Date(cursor).getTime())) {
+    andClauses.push({ createdAt: { $lt: new Date(cursor) } })
+  }
+  if (postType) {
+    andClauses.push({ postType: String(postType).toUpperCase() })
+  }
+  if (topic) {
+    const safeTopic = text(topic, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    andClauses.push({ $or: [{ topics: new RegExp(safeTopic, 'i') }, { skills: new RegExp(safeTopic, 'i') }] })
+  }
+  if (groupId && mongoose.isValidObjectId(groupId)) {
+    andClauses.push({ groupId })
+  }
+
+  if (tab === 'following') {
+    andClauses.push({ userId: { $in: followingIds } })
+  } else if (tab === 'projects') {
+    andClauses.push({ postType: 'PROJECT' })
+  } else if (tab === 'knowledge') {
+    andClauses.push({ postType: { $in: ['LEARNING_UPDATE', 'LEARNING', 'RESOURCE', 'RESEARCH'] } })
+  } else if (tab === 'questions') {
+    andClauses.push({ postType: 'QUESTION' })
+  } else if (tab === 'achievements') {
+    andClauses.push({ postType: 'ACHIEVEMENT' })
+  } else if (tab === 'saved' && viewerId) {
+    const saved = await Bookmark.find({ studentId: viewerId, targetType: 'post' }).select('targetId').lean()
+    andClauses.push({ _id: { $in: saved.map((b) => b.targetId) } })
+  }
+
+  const query = andClauses.length === 1 ? andClauses[0] : { $and: andClauses }
+  const rawPosts = await Post.find(query).sort({ createdAt: -1 }).limit(safeLimit + 1).lean()
+  const hasMore = rawPosts.length > safeLimit
+  let sliced = hasMore ? rawPosts.slice(0, safeLimit) : rawPosts
+
+  let enriched = await attachEngagement(await attachAuthors(sliced), viewerId)
+
+  if (tab === 'for-you') {
+    enriched = enriched
+      .map((post) => {
+        const isFollowed = followingSet.has(String(post.userId))
+        const engagement = (post.likeCount || 0) * 2 + (post.commentCount || 0) * 3 + (post.saveCount || 0)
+        const recencyHours = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 3600000)
+        const score = (isFollowed ? 50 : 0) + engagement * 5 - recencyHours * 0.25
+        const feedReason = isFollowed
+          ? 'From a student you follow'
+          : engagement > 0
+            ? 'Popular in student community'
+            : 'Recent community update'
+        return { ...post, _rankScore: score, feedReason }
+      })
+      .sort((a, b) => b._rankScore - a._rankScore || new Date(b.createdAt) - new Date(a.createdAt))
+      .map(({ _rankScore, ...rest }) => rest)
+  }
+
+  const nextCursor = hasMore && sliced.length ? sliced[sliced.length - 1].createdAt : null
+  return { posts: enriched, nextCursor }
+}
+
+async function getTrendingTopics(limit = 8) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 20)
+  const posts = await Post.find({
+    status: { $ne: 'removed' },
+    visibility: { $in: ['PUBLIC', 'public'] },
+  })
+    .select('topics skills')
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean()
+  const counts = new Map()
+  for (const p of posts) {
+    for (const item of [...(p.topics || []), ...(p.skills || [])]) {
+      const label = text(item, 60)
+      if (!label) continue
+      const key = label.toLowerCase()
+      const entry = counts.get(key) || { topic: label, count: 0 }
+      entry.count += 1
+      counts.set(key, entry)
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, safeLimit)
+}
+
+async function discoverStudents({ viewerId, q, skill, topic, limit = 20 } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50)
+  const [followingIds, blockedIds] = await Promise.all([
+    getFollowingIds(viewerId),
+    getBlockedIds(viewerId),
+  ])
+  const followingSet = new Set(followingIds.map((id) => String(id)))
+  const excludedIds = [...blockedIds, ...(viewerId ? [oid(viewerId)] : [])]
+
+  const filter = {
+    'privacy.visibility': 'public',
+    ...(excludedIds.length ? { userId: { $nin: excludedIds } } : {}),
+  }
+  const rx = q ? new RegExp(text(q, 80).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null
+  if (rx) {
+    filter.$or = [{ displayName: rx }, { username: rx }, { headline: rx }, { 'skills.name': rx }]
+  }
+  if (skill) {
+    const srx = new RegExp(text(skill, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    filter['skills.name'] = srx
+  }
+  if (topic) {
+    const trx = new RegExp(text(topic, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    filter.$or = [...(filter.$or || []), { headline: trx }, { 'skills.name': trx }]
+  }
+
+  const profiles = await StudentProfile.find(filter)
+    .select('userId username displayName headline profilePhoto skills')
+    .sort({ updatedAt: -1 })
+    .limit(safeLimit)
+    .lean()
+
+  return {
+    students: profiles.map((p) => ({
+      userId: String(p.userId),
+      username: p.username || '',
+      displayName: p.displayName || 'Student',
+      headline: p.headline || '',
+      profilePhoto: p.profilePhoto || '',
+      publicSkills: (p.skills || []).filter((s) => s.visibility !== 'private').map((s) => s.name).slice(0, 8),
+      isFollowing: followingSet.has(String(p.userId)),
+    })),
+  }
+}
+
 module.exports = {
+  text,
+  getFollowingIds,
+  getBlockedIds,
+  visibilityFilter,
+  attachAuthors,
+  attachEngagement,
+  fetchFeed,
+  getTrendingTopics,
+  discoverStudents,
   listFeed,
   createPost,
   updatePost,

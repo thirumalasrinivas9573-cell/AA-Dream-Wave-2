@@ -10,6 +10,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "dev:memory": "node scripts/dev-memory-mongo.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "seed:demo:clean": "node scripts/seed-demo.js --clean",
     "test": "node --require ./tests/mongoSetup.js --test tests/*.test.js",
     "verify": "node scripts/verify-connection.js",
     "verify:partnerships": "node scripts/verify-partnerships.js",

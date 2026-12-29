@@ -1,10 +1,11 @@
 const express = require('express')
 const router = express.Router()
 const auth = require('../middleware/auth')
+const { requireRole } = require('../middleware/roleGuard')
 const { resolveOrganization } = require('../middleware/resolveOrganization')
 const ctrl = require('../controllers/researchWorkspaceController')
 
-router.use(auth, resolveOrganization)
+router.use(auth, requireRole('student'), resolveOrganization)
 
 router.post('/', ctrl.create)
 router.get('/', ctrl.list)

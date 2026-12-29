@@ -59,10 +59,10 @@ exports.generate = asyncHandler(async (req, res) => {
   });
 
   await Notification.create({
-    user: req.user._id,
+    userId: req.user._id,
     title: 'Report ready',
-    message: `"${report.title}" has been generated`,
-    type: 'success',
+    body: `"${report.title}" has been generated`,
+    type: 'report',
     link: '/reports',
   });
 

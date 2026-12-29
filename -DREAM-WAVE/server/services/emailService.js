@@ -28,10 +28,10 @@ function getResend() {
 }
 
 /**
- * Validate email env on startup. Throws if missing in production;
- * warns in development so the API can still boot for non-email routes.
+ * Validate email env on startup. Throws in production only when fatalInProduction is true;
+ * otherwise logs a warning so the API can boot when OTP enforcement is not enabled.
  */
-function validateEmailEnv({ fatalInProduction = true } = {}) {
+function validateEmailEnv({ fatalInProduction = false } = {}) {
   const missing = [];
   if (!process.env.RESEND_API_KEY) missing.push('RESEND_API_KEY');
   if (!process.env.EMAIL_FROM) missing.push('EMAIL_FROM');
