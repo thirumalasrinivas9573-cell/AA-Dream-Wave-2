@@ -25,9 +25,8 @@ class OpenAIProvider extends IAIProvider {
     this._config = config
     this._client = null
 
-    if (OpenAIClient && config.apiKey && config.enabled !== false) {
-      this._client = new OpenAIClient({ apiKey: config.apiKey })
-    }
+    // Direct OpenAI provider calls are disabled; Dream Wave uses Gemini (primary) and Groq (fallback).
+    this._client = null
   }
 
   get name() { return AI_PROVIDERS.OPENAI }
@@ -48,7 +47,7 @@ class OpenAIProvider extends IAIProvider {
   }
 
   _model(override) {
-    return override || this._config.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash'
+    return override || this._config.model || process.env.GEMINI_MODEL || ''
   }
 
   async chatCompletion(messages, options = {}) {

@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const { withRetry, withTimeout } = require('../utils/retry');
 const { getOpenAI, getApiKey, getModel } = require('../utils/openaiClient');
+const { callJsonWithRetry } = require('../utils/aiJson');
+const { AiError } = require('../utils/aiError');
 
 const AI_MODES = {
   mentor: {
@@ -291,11 +293,11 @@ async function chatCompletion(messages, systemPrompt, options = {}) {
     'mentor';
 
   if (!resolved.useApi || !getApiKey()) {
-    return {
-      content: modeFallback(modeKey, last),
-      model: 'fallback',
-      provider: 'local',
-    };
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
 
   const client = getOpenAI();
@@ -306,7 +308,7 @@ async function chatCompletion(messages, systemPrompt, options = {}) {
     max_tokens: options.maxTokens ?? 1600,
   };
 
-  const maxAttempts = Math.max(1, options.retries ?? 2);
+  const maxAttempts = Math.max(1, options.retries ?? 1);
   let lastErr = null;
   try {
     const result = await withRetry(
@@ -314,34 +316,42 @@ async function chatCompletion(messages, systemPrompt, options = {}) {
         try {
           const res = await withTimeout(
             () => client.chat.completions.create(payload),
-            Number(process.env.OPENAI_TIMEOUT_MS) || 45000,
-            'openai_chat'
+            Number(process.env.AI_TIMEOUT_MS) || 25000,
+            'ai_chat'
           );
+          const content = res.choices?.[0]?.message?.content;
+          if (typeof content !== 'string' || !content.trim()) {
+            const emptyErr = new Error('AI provider returned empty content.');
+            emptyErr.statusCode = 502;
+            emptyErr.code = 'EMPTY_AI_RESPONSE';
+            throw emptyErr;
+          }
           return {
-            content: res.choices[0]?.message?.content || modeFallback(modeKey, last),
+            content,
             model: resolved.id,
-            provider: 'openai',
+            provider: 'api',
+            fallback: false,
           };
         } catch (err) {
           lastErr = err;
-          console.warn(`OpenAI error (attempt ${attempt + 1}/${maxAttempts}):`, err.message);
+          console.warn(`AI error (attempt ${attempt + 1}/${maxAttempts}):`, err.message);
           throw err;
         }
       },
       { retries: maxAttempts - 1, baseDelayMs: 200 }
     );
     return result;
-  } catch {
-    /* fall through to local fallback */
+  } catch (err) {
+    lastErr = lastErr || err;
   }
 
-  return {
-    content: modeFallback(modeKey, last),
-    model: 'fallback',
-    provider: 'local',
-    recovered: true,
-    error: lastErr?.message || 'openai_failed',
-  };
+  const status = Number(lastErr?.statusCode || lastErr?.status || 0);
+  throw new AiError(lastErr?.message || 'AI provider request failed.', {
+    code: status === 429 ? 'RATE_LIMITED' : 'AI_UNAVAILABLE',
+    statusCode: status === 429 ? 429 : 503,
+    retryable: ![401, 403].includes(status),
+    cause: lastErr,
+  });
 }
 
 async function runMode(mode, messages, extraContext = '', options = {}) {
@@ -354,7 +364,7 @@ async function runMode(mode, messages, extraContext = '', options = {}) {
   const key = cacheKey(modeId, history, system, resolved.id);
   if (!options.skipCache) {
     const cached = cacheGet(key);
-    if (cached) {
+    if (cached && !cached.fallback && !cached.recovered) {
       return { ...cached, cached: true, mode: modeId, modeLabel: cfg.label };
     }
   }
@@ -364,8 +374,8 @@ async function runMode(mode, messages, extraContext = '', options = {}) {
     mode: modeId,
     modeLabel: cfg.label,
   };
-  if (!options.skipCache && result?.content) {
-    cacheSet(key, { content: result.content, model: result.model, provider: result.provider, recovered: result.recovered });
+  if (!options.skipCache && result?.content && !result.fallback && !result.recovered) {
+    cacheSet(key, { content: result.content, model: result.model, provider: result.provider, fallback: false });
   }
   return out;
 }
@@ -383,9 +393,11 @@ async function streamMode(mode, messages, extraContext = '', options = {}, onChu
   const last = history.filter((m) => m.role === 'user').at(-1)?.content || '';
 
   if (!resolved.useApi || !getApiKey()) {
-    const content = modeFallback(modeId, last);
-    if (typeof onChunk === 'function') onChunk(content);
-    return { content, model: 'fallback', provider: 'local', mode: modeId, streamed: false };
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
 
   try {
@@ -406,23 +418,21 @@ async function streamMode(mode, messages, extraContext = '', options = {}, onChu
       }
     }
     if (!content) {
-      content = modeFallback(modeId, last);
-      if (typeof onChunk === 'function') onChunk(content);
+      const emptyErr = new Error('AI stream returned empty content.');
+      emptyErr.statusCode = 502;
+      emptyErr.code = 'EMPTY_AI_RESPONSE';
+      throw emptyErr;
     }
-    return { content, model: resolved.id, provider: 'openai', mode: modeId, streamed: true };
+    return { content, model: resolved.id, provider: 'api', mode: modeId, streamed: true, fallback: false };
   } catch (err) {
-    console.warn('OpenAI stream error, recovering:', err.message);
-    const content = modeFallback(modeId, last);
-    if (typeof onChunk === 'function') onChunk(content);
-    return {
-      content,
-      model: 'fallback',
-      provider: 'local',
-      mode: modeId,
-      streamed: false,
-      recovered: true,
-      error: err.message,
-    };
+    console.warn('AI stream error:', err.message);
+    const status = Number(err?.statusCode || err?.status || 0);
+    throw new AiError(err?.message || 'AI stream failed.', {
+      code: status === 429 ? 'RATE_LIMITED' : 'AI_UNAVAILABLE',
+      statusCode: status === 429 ? 429 : 503,
+      retryable: ![401, 403].includes(status),
+      cause: err,
+    });
   }
 }
 
@@ -485,174 +495,107 @@ function fallbackRoadmap(career) {
 }
 
 async function generateRoadmap(career, level = 'beginner') {
-  if (getApiKey()) {
-    try {
-      const client = getOpenAI();
-      const res = await client.chat.completions.create({
-        model: getModel(),
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Return ONLY valid JSON with keys: title, career, description, skills (array of {name,level,progress}), timeline (array of {phase,title,duration,topics,completed}).',
-          },
-          { role: 'user', content: `Create a learning roadmap for becoming a ${career}. Current level: ${level}.` },
-        ],
-        temperature: 0.5,
-        response_format: { type: 'json_object' },
-      });
-      return JSON.parse(res.choices[0].message.content);
-    } catch (err) {
-      console.warn('Roadmap AI fallback:', err.message);
-    }
+  if (!getApiKey()) {
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
-  return fallbackRoadmap(career);
-}
-
-function fallbackReport(userName, stats) {
-  return {
-    title: 'Performance Report',
-    sections: [
+  const client = getOpenAI();
+  return callJsonWithRetry(client, {
+    model: getModel(),
+    messages: [
       {
-        title: 'Executive Summary',
-        content: `${userName} is building consistent momentum across goals, learning, and productivity.`,
-      },
-      {
-        title: 'Progress Snapshot',
-        content: `Goals active: ${stats.goalsActive || 0}\nTasks completed: ${stats.tasksDone || 0}\nRoadmap progress: ${stats.roadmapProgress || 0}%\nLearning streak: ${stats.learningStreak || stats.streak || 0}\nSkills tracked: ${stats.skillsCount || 0}\nHabits active: ${stats.habitsActive || 0}`,
-      },
-      {
-        title: 'AI Insights',
+        role: 'system',
         content:
-          'Prioritize one skill gap this week, protect a daily deep-work block, and convert one roadmap phase into tasks.',
+          'Return ONLY valid JSON with keys: title, career, description, skills (array of {name,level,progress}), timeline (array of {phase,title,duration,topics,completed}).',
       },
-      {
-        title: 'Recommendations',
-        content:
-          '1. Complete one study-plan day.\n2. Log habits for streak continuity.\n3. Run a quiz on a weak topic.\n4. Ship a small portfolio artifact.',
-      },
+      { role: 'user', content: `Create a learning roadmap for becoming a ${career}. Current level: ${level}.` },
     ],
-  };
+    temperature: 0.5,
+    response_format: { type: 'json_object' },
+  }, { label: 'aiService.generateRoadmap' });
 }
 
 async function generateReportSections(userName, stats) {
-  if (getApiKey()) {
-    try {
-      const client = getOpenAI();
-      const res = await client.chat.completions.create({
-        model: getModel(),
-        messages: [
-          {
-            role: 'system',
-            content: 'Return ONLY JSON: { title, sections: [{ title, content }] } for a student progress report.',
-          },
-          { role: 'user', content: `Write a progress report for ${userName}. Stats: ${JSON.stringify(stats)}` },
-        ],
-        response_format: { type: 'json_object' },
-      });
-      return JSON.parse(res.choices[0].message.content);
-    } catch (err) {
-      console.warn('Report AI fallback:', err.message);
-    }
+  if (!getApiKey()) {
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
-  return fallbackReport(userName, stats);
+  const client = getOpenAI();
+  return callJsonWithRetry(client, {
+    model: getModel(),
+    messages: [
+      {
+        role: 'system',
+        content: 'Return ONLY JSON: { title, sections: [{ title, content }] } for a student progress report.',
+      },
+      { role: 'user', content: `Write a progress report for ${userName}. Stats: ${JSON.stringify(stats)}` },
+    ],
+    response_format: { type: 'json_object' },
+  }, {
+    label: 'aiService.generateReportSections',
+    validator: (parsed) => Array.isArray(parsed?.sections) && parsed.sections.length > 0,
+  });
 }
 
 async function generateStudyPlan(topic, days = 14) {
-  if (getApiKey()) {
-    try {
-      const client = getOpenAI();
-      const res = await client.chat.completions.create({
-        model: getModel(),
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Return ONLY JSON: { title, topic, durationDays, goals: string[], schedule: [{day,focus,tasks:string[],completed:false}] }',
-          },
-          { role: 'user', content: `Create a ${days}-day study plan for: ${topic}` },
-        ],
-        response_format: { type: 'json_object' },
-      });
-      return JSON.parse(res.choices[0].message.content);
-    } catch (err) {
-      console.warn('Study plan fallback:', err.message);
-    }
+  if (!getApiKey()) {
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
-  const schedule = Array.from({ length: Math.min(days, 14) }, (_, i) => ({
-    day: i + 1,
-    focus: i % 3 === 0 ? 'Theory' : i % 3 === 1 ? 'Practice' : 'Review',
-    tasks: [`Study ${topic} — block ${i + 1}`, 'Take notes', 'Do 1 practice drill'],
-    completed: false,
-  }));
-  return {
-    title: `${topic} Study Plan`,
-    topic,
-    durationDays: days,
-    goals: [`Understand ${topic} fundamentals`, 'Build practice reps', 'Pass a self-quiz'],
-    schedule,
-  };
+  const client = getOpenAI();
+  return callJsonWithRetry(client, {
+    model: getModel(),
+    messages: [
+      {
+        role: 'system',
+        content:
+          'Return ONLY JSON: { title, topic, durationDays, goals: string[], schedule: [{day,focus,tasks:string[],completed:false}] }',
+      },
+      { role: 'user', content: `Create a ${days}-day study plan for: ${topic}` },
+    ],
+    response_format: { type: 'json_object' },
+  }, {
+    label: 'aiService.generateStudyPlan',
+    validator: (parsed) => Array.isArray(parsed?.schedule) && parsed.schedule.length > 0,
+  });
 }
 
 async function generateQuiz(topic, context = '') {
-  if (getApiKey()) {
-    try {
-      const client = getOpenAI();
-      const res = await client.chat.completions.create({
-        model: getModel(),
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Return ONLY JSON: { title, questions: [{ question, options: string[4], answer, explanation }] } with 5 questions.',
-          },
-          {
-            role: 'user',
-            content: `Create a quiz on ${topic}. Context:\n${context.slice(0, 8000)}`,
-          },
-        ],
-        response_format: { type: 'json_object' },
-      });
-      return JSON.parse(res.choices[0].message.content);
-    } catch (err) {
-      console.warn('Quiz fallback:', err.message);
-    }
+  if (!getApiKey()) {
+    throw new AiError('AI service is temporarily unavailable.', {
+      code: 'AI_UNAVAILABLE',
+      statusCode: 503,
+      retryable: true,
+    });
   }
-  return {
-    title: `${topic} Quiz`,
-    questions: [
+  const client = getOpenAI();
+  return callJsonWithRetry(client, {
+    model: getModel(),
+    messages: [
       {
-        question: `What is a foundational concept in ${topic}?`,
-        options: ['Core definition', 'Random trivia', 'Unrelated tool', 'Skipping practice'],
-        answer: 'Core definition',
-        explanation: 'Start from definitions before advanced tactics.',
+        role: 'system',
+        content:
+          'Return ONLY JSON: { title, questions: [{ question, options: string[4], answer, explanation }] } with 5 questions.',
       },
       {
-        question: 'Best way to retain learning?',
-        options: ['Cram once', 'Spaced recall', 'Only watch videos', 'Avoid testing'],
-        answer: 'Spaced recall',
-        explanation: 'Active recall with spacing beats passive review.',
-      },
-      {
-        question: 'What should you produce weekly?',
-        options: ['A small artifact', 'Nothing', 'Only bookmarks', 'Endless notes'],
-        answer: 'A small artifact',
-        explanation: 'Output creates proof of skill.',
-      },
-      {
-        question: 'How do you find skill gaps?',
-        options: ['Guess', 'Quiz + project feedback', 'Ignore errors', 'Skip reviews'],
-        answer: 'Quiz + project feedback',
-        explanation: 'Measurement reveals gaps.',
-      },
-      {
-        question: 'Ideal daily study block?',
-        options: ['5 hours unfocused', '45–90 focused minutes', 'Zero', 'All-nighter'],
-        answer: '45–90 focused minutes',
-        explanation: 'Consistency beats burnout.',
+        role: 'user',
+        content: `Create a quiz on ${topic}. Context:\n${context.slice(0, 8000)}`,
       },
     ],
-  };
+    response_format: { type: 'json_object' },
+  }, {
+    label: 'aiService.generateQuiz',
+    validator: (parsed) => Array.isArray(parsed?.questions) && parsed.questions.length > 0,
+  });
 }
 
 async function suggestActions(stats) {

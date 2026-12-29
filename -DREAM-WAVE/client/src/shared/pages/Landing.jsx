@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import Futuristic3DBg from '@shared/components/animations/Futuristic3DBg'
 import OtpInput from '@shared/components/auth/OtpInput'
 import usePortalAuth from '@shared/auth/usePortalAuth'
@@ -25,8 +25,8 @@ const PORTAL_OPTIONS = [
     badge: 'Campus & Faculty',
     icon: '🏛️',
     tagline: 'Campus Administration, Placements & Student Analytics',
-    accent: '#38BDF8',
-    accentLight: '#7DD3FC',
+    accent: '#2563EB',
+    accentLight: '#60A5FA',
     signup: '/institution/signup',
   },
   {
@@ -79,7 +79,7 @@ export default function Landing() {
       {/* ══ 3D INTERACTIVE CANVAS BACKGROUND ══════════════════════════════ */}
       <Futuristic3DBg
         particleCount={75}
-        accentColor="#8B5CF6"
+        accentColor={currentPortal.accent}
         cyanColor="#38BDF8"
         speed={0.65}
       />
@@ -107,7 +107,7 @@ export default function Landing() {
           maxWidth: '1240px',
           minHeight: '82vh',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
           alignItems: 'center',
           gap: '40px',
           padding: '16px 8px',

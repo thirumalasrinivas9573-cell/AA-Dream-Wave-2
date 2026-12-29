@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { useAuth } from '@shared/context/AuthContext'
 import { XPRing } from '@shared/components/Gamification'
 import ThemeToggle from '@shared/components/ThemeToggle'
+import UserAvatar from '@shared/components/UserAvatar'
 import { studentPath } from '../theme'
 
 const NAV_GROUPS = [
@@ -184,9 +185,13 @@ export default function StudentSidebar({ mobile, onClose }) {
         {user && (
           <div className="px-3 py-2 shrink-0 opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200">
             <div className="p-2.5 rounded-xl bg-surface-elevated border border-divider flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-brand-primary flex items-center justify-center text-white text-xs font-bold shrink-0">
-                {user.name?.charAt(0) || 'S'}
-              </div>
+              <UserAvatar
+                src={user.profileImage}
+                name={user.name}
+                cacheBust={user.avatarUpdatedAt || user.updatedAt}
+                className="w-8 h-8 shrink-0"
+                textClassName="text-xs"
+              />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-semibold text-content-heading truncate">{user.name}</span>

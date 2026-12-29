@@ -5,6 +5,9 @@ const POST_TYPES = [
   'PROJECT',
   'RESEARCH',
   'LEARNING',
+  'LEARNING_UPDATE',
+  'RESOURCE',
+  'COLLABORATION',
   'ACHIEVEMENT',
   'OPPORTUNITY',
   'EVENT',
@@ -20,7 +23,7 @@ const LEGACY_TAG_TO_POST_TYPE = {
   General: 'GENERAL',
 }
 
-const VISIBILITY = ['private', 'followers', 'shared', 'public']
+const VISIBILITY = ['private', 'followers', 'shared', 'public', 'PRIVATE', 'FOLLOWERS', 'PUBLIC']
 
 const REACTION_TYPES = ['like', 'insight', 'helpful']
 
@@ -36,7 +39,7 @@ const LINKED_ENTITY_TYPES = [
   'event',
 ]
 
-const COLLABORATION_STATUSES = ['pending', 'accepted', 'declined', 'withdrawn']
+const COLLABORATION_STATUSES = ['pending', 'accepted', 'declined', 'withdrawn', 'OPEN', 'PAUSED', 'CLOSED']
 
 const REPORT_REASONS = [
   'spam',

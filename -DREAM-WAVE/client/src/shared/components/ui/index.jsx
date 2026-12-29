@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import './shared-ui.css'
+export { ProgressRing } from './ProgressRing'
 
 export function Card({ as: Component = 'section', className = '', children, ...props }) {
   return <Component className={`ui-card ${className}`.trim()} {...props}>{children}</Component>

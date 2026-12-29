@@ -1,13 +1,14 @@
 const express = require('express');
 const ctrl = require('../controllers/researchController');
 const { protect } = require('../middleware/auth');
+const { requireRole } = require('../middleware/roleGuard');
 const { requireVerifiedEmail } = require('../middleware/requireVerifiedEmail');
 const { uploadDocument } = require('../middleware/upload');
 const { zodValidate } = require('../middleware/validate');
 const schemas = require('../config/schemas');
 
 const router = express.Router();
-router.use(protect);
+router.use(protect, requireRole('student'));
 
 router.get('/categories', ctrl.listCategories);
 router.get('/search', ctrl.search);

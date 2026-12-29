@@ -4,6 +4,7 @@ import { Button, EmptyState } from '@shared/components/ui'
 import { safeExternalUrl } from '@shared/utils/safeUrl'
 import { openBlob } from '@shared/utils/safeUrl'
 import { profileApi } from '@shared/services/api'
+import { resolveApiAssetUrl } from '@shared/utils/assetUrl'
 
 function ExternalLink({ url, children }) {
   const safeUrl = safeExternalUrl(url, { allowRelative: true })
@@ -41,9 +42,11 @@ export const SKILL_TYPES = [
 
 export function ProfileHero({ user, profile, onEdit, onUpload, uploading, onPreview, onShare }) {
   const shareUrl = `${window.location.origin}/students/${profile.username}`
+  const coverSrc = resolveApiAssetUrl(profile.coverBanner, profile.updatedAt)
+  const avatarSrc = resolveApiAssetUrl(profile.profilePhoto, profile.updatedAt)
   return (
     <section className="identity-hero">
-      <div className="identity-cover" style={profile.coverBanner ? { backgroundImage: `linear-gradient(rgba(8,8,18,.15),rgba(8,8,18,.78)),url("${profile.coverBanner}")` } : undefined}>
+      <div className="identity-cover" style={coverSrc ? { backgroundImage: `linear-gradient(rgba(8,8,18,.15),rgba(8,8,18,.78)),url("${coverSrc}")` } : undefined}>
         <label className="identity-cover__upload">
           <span>{uploading === 'cover-banner' ? 'Uploading…' : 'Change cover'}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => onUpload(event.target.files?.[0], 'cover-banner')} disabled={Boolean(uploading)} />
@@ -51,7 +54,7 @@ export function ProfileHero({ user, profile, onEdit, onUpload, uploading, onPrev
       </div>
       <div className="identity-hero__content">
         <div className="identity-avatar">
-          {profile.profilePhoto ? <img src={profile.profilePhoto} alt={`${profile.displayName || user.name}'s profile`} /> : <span>{(profile.displayName || user.name || '?')[0].toUpperCase()}</span>}
+          {avatarSrc ? <img src={avatarSrc} alt={`${profile.displayName || user.name}'s profile`} /> : <span>{(profile.displayName || user.name || '?')[0].toUpperCase()}</span>}
           <label aria-label="Upload profile photo"><span>＋</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => onUpload(event.target.files?.[0], 'profile-photo')} disabled={Boolean(uploading)} /></label>
         </div>
         <div className="identity-hero__identity">

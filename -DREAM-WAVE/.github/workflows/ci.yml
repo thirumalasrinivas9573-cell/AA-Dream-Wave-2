@@ -43,6 +43,9 @@ jobs:
           JWT_SECRET: ci-test-jwt-secret-min-32-chars-long
           JWT_REFRESH_SECRET: ci-test-refresh-secret-min-32-chars
           AUTH_CHALLENGE_SECRET: ci-test-challenge-secret-min-32-chars
+          AI_PROVIDER_PRIMARY: gemini
+          AI_PROVIDER_FALLBACK: groq
+          AI_TIMEOUT_MS: "25000"
       - run: npm audit --omit=dev --audit-level=high
         working-directory: server
 

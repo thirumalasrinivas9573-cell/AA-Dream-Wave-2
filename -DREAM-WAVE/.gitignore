@@ -5,9 +5,13 @@ node_modules/
 
 # ── Environment files (NEVER commit secrets) ───────────────────────────────────
 .env
-.env.local
-.env.production
-.env.development
+.env.*
+.env.real
+**/.env
+**/.env.*
+**/.env.real
+!.env.example
+!**/.env.example
 server/.env
 client/.env
 client/.env.local
@@ -63,16 +67,11 @@ server/reports/*
 # ── Local caches / binary downloads (never commit mongod) ───────────────────────
 .vite
 coverage
-<<<<<<< HEAD
-server/tests/.cache
-server/.cache
-web/node_modules
-web/.next
-web/out
-=======
 server/tests/.cache/
 server/.cache/
->>>>>>> feature/ui-threejs
+web/node_modules/
+web/.next/
+web/out/
 **/.cache/
 **/mongodb-memory-server/
 *.node

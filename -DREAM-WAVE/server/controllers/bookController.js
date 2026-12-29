@@ -385,10 +385,10 @@ exports.upload = asyncHandler(async (req, res) => {
   book.searchIndex = bookKnowledge.buildSearchIndex(book);
   await book.save();
   await Notification.create({
-    user: req.user._id,
+    userId: req.user._id,
     title: 'Book uploaded',
-    message: `"${book.title}" is ready in your library`,
-    type: 'success',
+    body: `"${book.title}" is ready in your library`,
+    type: 'book',
     link: '/books',
   });
   const safe = book.toObject();
@@ -595,10 +595,10 @@ exports.updateProgress = asyncHandler(async (req, res) => {
   await ub.save();
   if (!wasDone && ub.status === 'done') {
     await Notification.create({
-      user: req.user._id,
+      userId: req.user._id,
       title: 'Book finished',
-      message: `You finished "${book.title}"`,
-      type: 'success',
+      body: `You finished "${book.title}"`,
+      type: 'book',
       link: '/books',
     });
     const { safeEmit } = require('../utils/platformEvents');

@@ -32,16 +32,56 @@ function escapeRx(q) {
   return q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function getStringSearchFields(Model, select = '') {
+  const schema = Model?.schema;
+  const preferred = [
+    ...(select || '').split(/\s+/).filter(Boolean),
+    'name',
+    'title',
+    'slug',
+    'about',
+    'description',
+    'summary',
+    'content',
+    'author',
+    'category',
+    'industry',
+    'location',
+    'skills',
+    'tags',
+    'techStack',
+  ];
+  const seen = new Set();
+  const stringFields = [];
+  for (const field of preferred) {
+    if (seen.has(field)) continue;
+    seen.add(field);
+    const schemaPath = schema?.path(field);
+    if (!schemaPath) continue;
+    const isString = schemaPath.instance === 'String';
+    const isStringArray = schemaPath.instance === 'Array' && schemaPath.caster?.instance === 'String';
+    if (isString || isStringArray) {
+      stringFields.push(field);
+    }
+  }
+  return stringFields;
+}
+
 async function textSearch(Model, q, filter = {}, select = '') {
   if (!q) return Model.find(filter).select(select).limit(LIMIT);
   try {
-    return await Model.find({ ...filter, $text: { $search: q } }).select(select).limit(LIMIT);
-  } catch {
-    const rx = new RegExp(escapeRx(q), 'i');
-    const fields = (select || 'name title').split(/\s+/).filter(Boolean);
-    const or = fields.map((f) => ({ [f]: rx }));
-    return Model.find({ ...filter, $or: or }).select(select).limit(LIMIT);
+    const textHits = await Model.find({ ...filter, $text: { $search: q } }).select(select).limit(LIMIT);
+    if (textHits.length > 0) return textHits;
+  } catch (err) {
+    if (err?.code !== 27 && !/text index required/i.test(err?.message || '')) {
+      console.warn(`[search.textSearch:${Model.modelName}] $text fallback:`, err.message);
+    }
   }
+  const rx = new RegExp(escapeRx(q), 'i');
+  const fields = getStringSearchFields(Model, select);
+  if (!fields.length) return [];
+  const or = fields.map((f) => ({ [f]: rx }));
+  return Model.find({ ...filter, $or: or }).select(select).limit(LIMIT);
 }
 
 exports.globalSearch = async (req, res) => {
@@ -84,9 +124,16 @@ exports.globalSearch = async (req, res) => {
     if (city) jobFilter.location = new RegExp(escapeRx(city), 'i');
     if (skill) jobFilter.skills = new RegExp(escapeRx(skill), 'i');
 
+    const sourceErrors = {};
     const run = async (key, fn) => {
       if (type && type !== key && type !== 'all') return [];
-      return fn();
+      try {
+        return await fn();
+      } catch (err) {
+        console.error(`[search.global:${key}]`, err.message, err.stack);
+        sourceErrors[key] = 'Source temporarily unavailable';
+        return [];
+      }
     };
 
     const publicCompanyFilter = { status: 'approved', isPublic: true };
@@ -132,7 +179,7 @@ exports.globalSearch = async (req, res) => {
       run('books', () => textSearch(LibraryBook, q, bookFilter, 'title author category publisher language coverUrl')),
       run('promotions', () => textSearch(Promotion, q, { status: 'published' }, 'title content category')),
       run('communities', () => (q
-        ? Post.find({ content: new RegExp(escapeRx(q), 'i') }).populate('user', 'name').limit(LIMIT)
+        ? Post.find({ content: new RegExp(escapeRx(q), 'i') }).populate('userId', 'name').limit(LIMIT)
         : [])),
       run('research', () => textSearch(Research, q, { status: { $ne: 'draft' } }, 'title summary authors year url')),
       run('events', () => textSearch(PortalEvent, q, { status: 'published' }, 'title type startDate venue ownerType')),
@@ -205,9 +252,10 @@ exports.globalSearch = async (req, res) => {
       filters: { type, state, city, industry, category, author, publisher, language, workMode, jobType, minSalary },
       results,
       resultCounts,
+      ...(Object.keys(sourceErrors).length ? { partial: true, sourceErrors } : {}),
     });
   } catch (err) {
-    console.error('[search.global]', err.message);
+    console.error('[search.global]', err.message, err.stack);
     res.status(500).json({ success: false, code: 'SEARCH_FAILED', message: 'Search is temporarily unavailable.' });
   }
 };
@@ -237,14 +285,14 @@ exports.filterOptions = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('[search.filters]', err.message);
+    console.error('[search.filters]', err.message, err.stack);
     res.status(500).json({ success: false, code: 'SEARCH_FILTERS_FAILED', message: 'Search filters are temporarily unavailable.' });
   }
 };
 
 const UNIFIED_TYPES = [
   'all', 'goals', 'tasks', 'books', 'certificates', 'courses', 'roadmaps',
-  'jobs', 'internships', 'reports', 'notifications', 'profile', 'support', 'companies',
+  'jobs', 'internships', 'reports', 'notifications', 'profile', 'support', 'companies', 'institutions',
   'resumes', 'career', 'conversations', 'posts', 'projects', 'groups', 'students',
   'subjects', 'notes', 'assignments', 'exams', 'academics',
   'research', 'research_projects',
@@ -286,6 +334,13 @@ exports.unifiedSearch = async (req, res) => {
       Institution.find({ status: 'approved', isPublic: true }).distinct('_id'),
     ]);
 
+    addProvider('institutions', async () => {
+      const rows = await Institution.find({
+        _id: { $in: approvedInstitutionIds },
+        ...(q ? { $or: [{ name: rx }, { about: rx }, { description: rx }, { city: rx }, { departments: rx }] } : {}),
+      }).select('name slug institutionType about city logo updatedAt').sort('-updatedAt').limit(limit).lean();
+      return rows.map((item) => normalized(item._id, 'institutions', item.name, item.city || item.institutionType || item.about, `/institutions/${item.slug}`, item.updatedAt, { logo: item.logo }));
+    });
     addProvider('companies', async () => {
       const rows = await CompanyProfile.find({
         _id: { $in: approvedCompanyIds },
@@ -545,7 +600,10 @@ exports.unifiedSearch = async (req, res) => {
     const errors = {};
     settled.forEach((result, index) => {
       if (result.status === 'fulfilled') items.push(...result.value);
-      else errors[providers[index].type] = 'Search source temporarily unavailable';
+      else {
+        console.error(`[search.unified:${providers[index].type}]`, result.reason?.message, result.reason?.stack);
+        errors[providers[index].type] = 'Search source temporarily unavailable';
+      }
     });
     items.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
     const deduped = [...new Map(items.map((item) => [`${item.entityType}:${item.id}`, item])).values()].slice(0, limit);
@@ -575,6 +633,7 @@ exports.unifiedSearch = async (req, res) => {
       meta: { query: q, types: [...typeSet], count: deduped.length, partial: Object.keys(errors).length > 0 },
     });
   } catch (error) {
+    console.error('[search.unified]', error.message, error.stack);
     return res.status(500).json({ success: false, code: 'SEARCH_FAILED', message: 'Unified search is temporarily unavailable' });
   }
 };

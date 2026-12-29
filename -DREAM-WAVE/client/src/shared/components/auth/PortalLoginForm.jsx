@@ -9,7 +9,7 @@ import { setSelectedPortal } from '../../auth/portalSession'
 
 const PORTAL_TABS = [
   { id: 'student', label: 'Student', icon: '🎓', path: '/student/login', accent: '#8B5CF6' },
-  { id: 'institution', label: 'College / Institution', icon: '🏛️', path: '/institution/login', accent: '#38BDF8' },
+  { id: 'institution', label: 'College / Institution', icon: '🏛️', path: '/institution/login', accent: '#2563EB' },
   { id: 'company', label: 'Company', icon: '🏢', path: '/company/login', accent: '#F97316' },
 ]
 
@@ -87,7 +87,7 @@ export default function PortalLoginForm({
           maxWidth: '1240px',
           minHeight: '82vh',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
           alignItems: 'center',
           gap: '40px',
           padding: '16px 8px',
@@ -112,12 +112,12 @@ export default function PortalLoginForm({
               gap: '8px',
               padding: '6px 14px',
               borderRadius: '999px',
-              background: 'rgba(139, 92, 246, 0.12)',
-              border: '1px solid rgba(139, 92, 246, 0.35)',
+              background: `color-mix(in srgb, ${accent} 12%, transparent)`,
+              border: `1px solid color-mix(in srgb, ${accent} 35%, transparent)`,
               backdropFilter: 'blur(10px)',
               width: 'fit-content',
               marginBottom: '20px',
-              boxShadow: '0 0 20px rgba(139, 92, 246, 0.25)',
+              boxShadow: `0 0 20px color-mix(in srgb, ${accent} 25%, transparent)`,
             }}
           >
             <span
@@ -150,7 +150,7 @@ export default function PortalLoginForm({
               fontWeight: 900,
               lineHeight: 1.1,
               letterSpacing: '-0.04em',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 40%, #A855F7 75%, #38BDF8 100%)',
+              background: `linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 40%, ${accentLight} 75%, #38BDF8 100%)`,
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
             }}

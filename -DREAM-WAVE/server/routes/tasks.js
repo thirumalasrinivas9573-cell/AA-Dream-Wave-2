@@ -1,6 +1,7 @@
 const express = require('express')
 const router  = express.Router()
 const auth    = require('../middleware/auth')
+const { requireRole } = require('../middleware/roleGuard')
 const {
   getTasks,
   getTask,
@@ -13,6 +14,8 @@ const {
   stopFocus,
   generateFromRoadmap,
 } = require('../controllers/taskController')
+
+router.use(auth, requireRole('student'))
 
 router.get('/',       auth, getTasks)
 router.get('/analytics', auth, getAnalytics)

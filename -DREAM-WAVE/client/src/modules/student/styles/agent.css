@@ -16,21 +16,21 @@
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8C7AE6;
+  color: var(--primary);
   font-weight: 700;
 }
 
 .dw-agent__hero h1 {
   margin: 0 0 6px;
   font-size: clamp(1.45rem, 2.4vw, 2rem);
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-agent__hero p,
 .dw-agent__panel p,
 .dw-agent__summary {
   margin: 0;
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-agent__composer,
@@ -38,16 +38,16 @@
 .dw-agent__panel {
   padding: 16px;
   border-radius: 14px;
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(140, 122, 230, 0.08);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .dw-agent__composer label {
   display: block;
   margin: 8px 0;
   font-size: 0.85rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-agent__composer textarea {
@@ -55,9 +55,9 @@
   min-height: 88px;
   padding: 12px;
   border-radius: 12px;
-  border: 1px solid rgba(139, 132, 163, 0.22);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px solid var(--border-input, var(--border-subtle));
+  background: var(--bg-input, var(--bg-surface-elevated));
+  color: var(--text-heading);
   font: inherit;
   resize: vertical;
 }
@@ -73,9 +73,9 @@
 
 .dw-agent__modes button,
 .dw-agent__examples button {
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #FFFFFF;
-  color: #5D5477;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-body);
   border-radius: 999px;
   padding: 8px 12px;
   font: inherit;
@@ -83,9 +83,9 @@
 }
 
 .dw-agent__modes button.is-active {
-  border-color: rgba(140, 122, 230, 0.55);
-  background: rgba(140, 122, 230, 0.15);
-  color: #3A3153;
+  border-color: var(--border-focus);
+  background: var(--primary-soft);
+  color: var(--text-heading);
   font-weight: 600;
 }
 
@@ -103,10 +103,10 @@
   font-weight: 700;
 }
 
-.dw-agent__state[data-state="COMPLETED"] { color: #059669; }
-.dw-agent__state[data-state="FAILED"] { color: #dc2626; }
-.dw-agent__state[data-state="AWAITING_CONFIRMATION"] { color: #d97706; }
-.dw-agent__state[data-state="CANCELLED"] { color: #64748b; }
+.dw-agent__state[data-state="COMPLETED"] { color: var(--success-text); }
+.dw-agent__state[data-state="FAILED"] { color: var(--error-text); }
+.dw-agent__state[data-state="AWAITING_CONFIRMATION"] { color: var(--warning-text); }
+.dw-agent__state[data-state="CANCELLED"] { color: var(--text-muted); }
 
 .dw-agent__plan ol,
 .dw-agent__activity,
@@ -132,7 +132,7 @@
   display: grid;
   gap: 2px;
   padding: 10px 0;
-  border-top: 1px solid rgba(139, 132, 163, 0.15);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .dw-agent__activity li {
@@ -144,8 +144,8 @@
   margin-top: 14px;
   padding: 14px;
   border-radius: 12px;
-  border: 1px dashed rgba(217, 119, 6, 0.45);
-  background: #FFFBEB;
+  border: 1px dashed var(--warning-border);
+  background: var(--warning-soft);
 }
 
 .dw-agent__grid {
@@ -162,7 +162,7 @@
 
 .dw-agent button:focus-visible,
 .dw-agent textarea:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -184,8 +184,8 @@
 .dw-agent__plan-preview {
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
 }
 
 .dw-agent__plan-preview ol {

@@ -20,15 +20,8 @@ const { searchEcosystem } = require('./ecosystemIntelligenceService')
 const { getStudentFeed } = require('./opportunityMatchingService')
 const contextPersonalization = require('./contextPersonalizationService')
 
-let openaiProvider = null
-try {
-  const { OpenAIProvider } = require('../src/mj/ai/providers/OpenAIProvider')
-  if (process.env.MJ_OPENAI_API_KEY) {
-    openaiProvider = new OpenAIProvider({ apiKey: process.env.MJ_OPENAI_API_KEY })
-  }
-} catch {
-  openaiProvider = null
-}
+// Direct OpenAI embeddings are disabled; Dream Wave uses Gemini/Groq for chat and keyword/hybrid retrieval here.
+const semanticEmbeddingsEnabled = false
 
 const cache = new Map()
 
@@ -155,20 +148,8 @@ async function searchIndexedChunks(userId, role, orgId, terms, { semanticQuery =
     .lean()
 
   let semanticHits = []
-  if (semanticQuery && openaiProvider && process.env.MJ_OPENAI_API_KEY) {
-    const emb = await openaiProvider.embeddings(semanticQuery).catch(() => null)
-    if (emb?.embeddings?.length) {
-      const candidates = await SearchIndexEntry.find({ $or: visibilityFilter })
-        .select('+embedding sourceType sourceId title chunkText section page authority')
-        .limit(100)
-        .lean()
-      semanticHits = candidates
-        .filter((c) => c.embedding?.length)
-        .map((c) => ({ ...c, semanticScore: cosineSimilarity(emb.embeddings, c.embedding) }))
-        .filter((c) => c.semanticScore >= SEARCH_LIMITS.SEMANTIC_MIN_SCORE)
-        .sort((a, b) => b.semanticScore - a.semanticScore)
-        .slice(0, SEARCH_LIMITS.MAX_RAG_CHUNKS)
-    }
+  if (semanticQuery && semanticEmbeddingsEnabled) {
+    semanticHits = []
   }
 
   const merged = [...semanticHits, ...keywordHits]
@@ -390,7 +371,7 @@ async function globalSearch({
     recent: recentQueries.map((q) => q.query),
     searchMethods: {
       keyword: true,
-      semantic: Boolean(useSemantic && openaiProvider && process.env.MJ_OPENAI_API_KEY),
+      semantic: Boolean(useSemantic && semanticEmbeddingsEnabled),
       hybrid: true,
     },
   }
@@ -539,11 +520,7 @@ async function indexDocument(userId, role, orgId, payload) {
   }
 
   const chunks = String(text).match(/[\s\S]{1,800}/g) || [String(text)]
-  let embedding = null
-  if (openaiProvider && process.env.MJ_OPENAI_API_KEY) {
-    const emb = await openaiProvider.embeddings(chunks[0].slice(0, 500)).catch(() => null)
-    embedding = emb?.embeddings || null
-  }
+  const embedding = null
 
   const entries = []
   for (let i = 0; i < chunks.length; i += 1) {

@@ -9,8 +9,8 @@ export default function PortalSignupForm({
   portal,
   portalLabel,
   icon,
-  accent: _accent = '#F97316',
-  accentLight: _accentLight = '#FB923C',
+  accent = '#F97316',
+  accentLight = '#FB923C',
   loginPath,
   cssClass = '',
 }) {
@@ -25,10 +25,12 @@ export default function PortalSignupForm({
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  const accentAlpha = (pct) => `color-mix(in srgb, ${accent} ${pct}%, transparent)`
+
   const fieldStyle = {
     padding: '13px 16px',
     borderRadius: '12px',
-    border: '1.5px solid rgba(249, 115, 22, 0.35)',
+    border: `1.5px solid ${accentAlpha(35)}`,
     background: 'rgba(2, 6, 23, 0.65)',
     color: '#FFFFFF',
     width: '100%',
@@ -87,10 +89,10 @@ export default function PortalSignupForm({
     >
       {/* Animated Neural Network Background */}
       <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
-        <NeuralBg nodeCount={40} color="#38BDF8" opacity={0.35} />
+        <NeuralBg nodeCount={40} color={accent} opacity={0.35} />
       </div>
 
-      {/* Blue Ambient Glow */}
+      {/* Accent Ambient Glow */}
       <div
         style={{
           position: 'fixed',
@@ -99,7 +101,7 @@ export default function PortalSignupForm({
           transform: 'translateX(-50%)',
           width: '850px',
           height: '450px',
-          background: 'radial-gradient(circle, rgba(14, 116, 233, 0.22) 0%, rgba(2, 6, 23, 0) 70%)',
+          background: `radial-gradient(circle, ${accentAlpha(22)} 0%, rgba(2, 6, 23, 0) 70%)`,
           pointerEvents: 'none',
           zIndex: 0,
         }}
@@ -114,8 +116,8 @@ export default function PortalSignupForm({
           padding: '34px 28px',
           borderRadius: '24px',
           background: 'linear-gradient(180deg, rgba(13, 25, 54, 0.92) 0%, rgba(6, 15, 36, 0.96) 100%)',
-          border: '2px solid rgba(249, 115, 22, 0.55)',
-          boxShadow: '0 0 45px rgba(249, 115, 22, 0.25), 0 20px 40px rgba(0, 0, 0, 0.7)',
+          border: `2px solid ${accentAlpha(55)}`,
+          boxShadow: `0 0 45px ${accentAlpha(25)}, 0 20px 40px rgba(0, 0, 0, 0.7)`,
           backdropFilter: 'blur(16px)',
           position: 'relative',
           zIndex: 1,
@@ -131,9 +133,9 @@ export default function PortalSignupForm({
               display: 'grid',
               placeItems: 'center',
               fontSize: '2rem',
-              background: 'rgba(249, 115, 22, 0.18)',
-              border: '1px solid rgba(249, 115, 22, 0.45)',
-              boxShadow: '0 0 16px rgba(249, 115, 22, 0.3)',
+              background: accentAlpha(18),
+              border: `1px solid ${accentAlpha(45)}`,
+              boxShadow: `0 0 16px ${accentAlpha(30)}`,
             }}
           >
             {icon}
@@ -193,12 +195,12 @@ export default function PortalSignupForm({
                 padding: '14px',
                 borderRadius: '12px',
                 border: 'none',
-                background: 'linear-gradient(135deg, #FF6B00 0%, #EA580C 100%)',
+                background: `linear-gradient(135deg, ${accent} 0%, ${accentLight} 100%)`,
                 color: '#FFFFFF',
                 fontWeight: 700,
                 fontSize: '1rem',
                 cursor: loading ? 'not-allowed' : 'pointer',
-                boxShadow: '0 4px 18px rgba(234, 88, 12, 0.4)',
+                boxShadow: `0 4px 18px ${accentAlpha(40)}`,
                 marginTop: '4px',
               }}
             >
@@ -268,12 +270,12 @@ export default function PortalSignupForm({
                 padding: '14px',
                 borderRadius: '12px',
                 border: 'none',
-                background: 'linear-gradient(135deg, #FF6B00 0%, #EA580C 100%)',
+                background: `linear-gradient(135deg, ${accent} 0%, ${accentLight} 100%)`,
                 color: '#FFFFFF',
                 fontWeight: 700,
                 fontSize: '1rem',
                 cursor: loading ? 'not-allowed' : 'pointer',
-                boxShadow: '0 4px 18px rgba(234, 88, 12, 0.4)',
+                boxShadow: `0 4px 18px ${accentAlpha(40)}`,
                 marginTop: '4px',
               }}
             >
@@ -286,14 +288,14 @@ export default function PortalSignupForm({
           style={{
             marginTop: '22px',
             paddingTop: '16px',
-            borderTop: '1px solid rgba(249, 115, 22, 0.2)',
+            borderTop: `1px solid ${accentAlpha(20)}`,
             textAlign: 'center',
             fontSize: '0.84rem',
             color: '#94A3B8',
           }}
         >
           <span>Already have an account? </span>
-          <Link to={loginPath} style={{ color: '#FB923C', fontWeight: 700, textDecoration: 'none' }}>
+          <Link to={loginPath} style={{ color: accentLight, fontWeight: 700, textDecoration: 'none' }}>
             Sign in
           </Link>
           <span style={{ margin: '0 8px' }}>•</span>

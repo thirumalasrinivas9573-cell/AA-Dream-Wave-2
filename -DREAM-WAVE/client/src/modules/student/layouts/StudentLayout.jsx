@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import StudentSidebar from './StudentSidebar'
 import ThemeToggle from '@shared/components/ThemeToggle'
+import UserAvatar from '@shared/components/UserAvatar'
 import useScrollReveal from '@shared/hooks/useScrollReveal'
 import useNotifications from '@shared/hooks/useNotifications'
 import { useAuth } from '@shared/context/AuthContext'
@@ -22,6 +23,7 @@ export default function StudentLayout({ children }) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const notifications = useNotifications()
+  const loadNotifications = notifications.load
   const { connection } = usePlatformData()
   useScrollReveal()
 
@@ -31,8 +33,8 @@ export default function StudentLayout({ children }) {
 
   useEffect(() => {
     if (location.pathname === '/student/dashboard') return
-    notifications.load({}, { force: false }).catch(() => {})
-  }, [location.pathname, notifications])
+    loadNotifications({}, { force: false }).catch(() => {})
+  }, [location.pathname, loadNotifications])
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -83,7 +85,7 @@ export default function StudentLayout({ children }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 md:hidden"
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 md:hidden"
               aria-hidden="true"
             />
             <StudentSidebar mobile onClose={() => setMobileOpen(false)} />
@@ -115,7 +117,7 @@ export default function StudentLayout({ children }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search workspace..."
-              className="w-full h-10 pl-10 pr-12 rounded-xl bg-surface border border-divider text-content-heading placeholder:text-content-muted focus:outline-none focus:border-brand-primary transition-all font-medium text-xs md:text-sm shadow-xs"
+              className="w-full h-10 pl-10 pr-12 rounded-xl bg-surface border border-divider text-content-heading placeholder:text-content-muted focus:outline-none focus:border-brand-primary transition-all font-medium text-xs md:text-sm shadow-sm"
             />
             <kbd className="hidden sm:inline-flex absolute right-3 px-1.5 py-0.5 rounded bg-surface-elevated border border-divider text-[10px] font-semibold text-content-muted uppercase">
               ⌘K
@@ -154,9 +156,13 @@ export default function StudentLayout({ children }) {
             className="relative flex items-center gap-2 p-0.5 rounded-full hover:ring-2 hover:ring-brand-primary/40 transition-all"
             aria-label="Student profile"
           >
-            <div className="w-9 h-9 rounded-full bg-brand-primary text-white flex items-center justify-center font-bold text-xs shadow-xs">
-              {user?.name?.charAt(0)?.toUpperCase() || 'S'}
-            </div>
+            <UserAvatar
+              src={user?.profileImage}
+              name={user?.name}
+              cacheBust={user?.avatarUpdatedAt || user?.updatedAt}
+              className="w-9 h-9 shadow-sm"
+              textClassName="text-xs"
+            />
             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface" />
           </Link>
         </div>
@@ -183,7 +189,7 @@ export default function StudentLayout({ children }) {
 
       {/* Mobile Floating Bottom Bar (<768px) */}
       <nav
-        className="md:hidden fixed bottom-3 left-3 right-3 h-14 bg-surface/95 backdrop-blur-xl border border-divider rounded-2xl z-40 flex items-center justify-around px-2 shadow-xl pb-safe"
+        className="md:hidden fixed bottom-3 left-3 right-3 h-14 bg-surface/95 backdrop-blur-xl border border-divider rounded-2xl z-40 flex items-center justify-around px-2 shadow-xl pb-[env(safe-area-inset-bottom)]"
         aria-label="Mobile bottom navigation"
       >
         {mobileNavItems.map(({ path, icon, label }) => {

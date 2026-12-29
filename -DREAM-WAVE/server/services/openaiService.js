@@ -1,72 +1,121 @@
-const safeJsonParse = require("../utils/safeJsonParse");
+const { parseAiJson, isLikelyTruncatedJson } = require("../utils/aiJson");
+const { AiError } = require("../utils/aiError");
 const { getOpenAI, getModel } = require("../utils/openaiClient");
 const client = new Proxy({}, { get(_t, p) { return getOpenAI()[p]; } });
 
 // ── Retry-based robust AI call ─────────────────────────────────────────────────
-const robustAiCall = async (messages, model = getModel()) => {
-  const maxAttempts = 3;
+const isJsonValidateFailedError = (err) => {
+  if (!err) return false;
+  const code = String(err.code || err?.error?.code || '').toLowerCase();
+  const msg = String(err.message || '');
+  return code === 'json_validate_failed' || /json_validate_failed|failed to validate json/i.test(msg);
+};
+
+const robustAiCall = async (messages, model = getModel(), options = {}) => {
+  const maxAttempts = 2;
   let lastError = null;
+  let currentMessages = Array.isArray(messages) ? [...messages] : [];
+  let omitResponseFormat = false;
+  const maxTokens = options.maxTokens || 8192;
+  const temperature = options.temperature ?? 0.7;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const res = await client.chat.completions.create({
-        model: getModel(),
-        messages,
-        temperature: 0.7,
-        response_format: { type: "json_object" },
-        max_tokens: 8192,
-      });
+      const payload = {
+        model: model || getModel(),
+        messages: currentMessages,
+        temperature,
+        max_tokens: maxTokens,
+      };
+      if (!omitResponseFormat) {
+        payload.response_format = { type: "json_object" };
+      }
+      const res = await client.chat.completions.create(payload);
 
       const choice = res.choices?.[0];
       const content = choice?.message?.content;
       const finishReason = choice?.finish_reason;
 
       if (typeof content !== 'string' || !content.trim()) {
-        const err = new Error(`Empty response content from Gemini (finish_reason: ${finishReason || 'unknown'})`);
-        err.statusCode = 502;
-        err.finishReason = finishReason;
-        throw err;
+        throw new AiError(`Empty response content from AI provider (finish_reason: ${finishReason || 'unknown'})`, {
+          code: 'AI_UNAVAILABLE',
+          statusCode: 503,
+          retryable: true,
+          finishReason,
+        });
       }
 
-      const parsed = safeJsonParse(content, null);
-      if (parsed) return parsed;
+      if (isLikelyTruncatedJson(content, finishReason)) {
+        throw new AiError(`AI returned truncated JSON (finish_reason: ${finishReason || 'unknown'})`, {
+          code: 'AI_TRUNCATED_JSON',
+          statusCode: 503,
+          retryable: true,
+          finishReason,
+        });
+      }
 
-      const parseErr = new Error(`Gemini returned invalid JSON (finish_reason: ${finishReason || 'unknown'})`);
-      parseErr.statusCode = 502;
-      parseErr.finishReason = finishReason;
-      throw parseErr;
+      return parseAiJson(content, { finishReason, label: options.label || 'robustAiCall' });
     } catch (err) {
       lastError = err;
       const status = Number(err.status || err.statusCode || 0);
+      const isJsonValidateError = isJsonValidateFailedError(err);
 
-      // Never retry on 400, 401, 403, or 404 (permanent / client errors)
-      if ([400, 401, 403, 404].includes(status)) {
+      // Never retry on 400 (except provider json_validate_failed), 401, 403, or 404
+      if ([400, 401, 403, 404].includes(status) && !isJsonValidateError) {
         console.error(`[robustAiCall] Permanent client error (HTTP ${status}): ${err.message}. Aborting without retry.`);
         throw err;
       }
 
-      // Retry ONLY for temporary failures (429, 5xx, or network/connection timeouts)
-      const isTemporary = status === 429 || (status >= 500 && status < 600) || !status || /network|timeout|connection|econnreset|etimedout/i.test(err.message);
+      // Retry ONLY for parse/truncation/json_validate_failed errors or temporary failures (429, 5xx, network/timeout)
+      const isParseError = Boolean(err.isAiError) || isJsonValidateError;
+      const isTemporary = isParseError || status === 429 || (status >= 500 && status < 600) || !status || /network|timeout|connection|econnreset|etimedout/i.test(err.message);
       if (!isTemporary) {
         console.error(`[robustAiCall] Non-retryable error (HTTP ${status}): ${err.message}. Aborting.`);
         throw err;
       }
 
-      console.warn(`[robustAiCall] Attempt ${attempt}/${maxAttempts} temporary failure (${status || 'network'}): ${err.message}`);
+      console.warn(`[robustAiCall] Attempt ${attempt}/${maxAttempts} failed (${status || 'network'}): ${err.message}`);
 
       if (attempt < maxAttempts) {
-        const backoffMs = attempt * 1500;
-        await new Promise((r) => setTimeout(r, backoffMs));
+        if (isParseError) {
+          const wasTruncated = err.code === 'AI_TRUNCATED_JSON' || String(err.finishReason || '').toLowerCase() === 'length';
+          if (isJsonValidateError) {
+            omitResponseFormat = true;
+          }
+          currentMessages = [
+            ...(Array.isArray(messages) ? messages : []),
+            {
+              role: 'user',
+              content: wasTruncated
+                ? 'Your previous JSON output was truncated. Return valid JSON only (complete and properly closed) with concise values.'
+                : 'Your previous response was not valid JSON. Return valid JSON only — no markdown, no code fences, no commentary.',
+            },
+          ];
+        } else {
+          const backoffMs = attempt * 1500;
+          await new Promise((r) => setTimeout(r, backoffMs));
+        }
       }
     }
   }
 
-  // After the final failure, throw an error with status and message, and do not return a fallback value.
-  const finalError = new Error(`AI generation failed after ${maxAttempts} attempts: ${lastError?.message || 'Unknown error'}`);
-  finalError.statusCode = lastError?.statusCode || lastError?.status || 502;
-  finalError.status = finalError.statusCode;
-  finalError.finishReason = lastError?.finishReason;
-  throw finalError;
+  // After the final failure, throw a typed AiError and do not return a fallback value.
+  if (lastError?.isAiError) {
+    lastError.code = 'AI_UNAVAILABLE';
+    lastError.statusCode = 503;
+    lastError.status = 503;
+    lastError.retryable = true;
+    throw lastError;
+  }
+  const status = Number(lastError?.statusCode || lastError?.status || 503);
+  const isRateLimited = status === 429;
+  throw new AiError(`AI generation failed after ${maxAttempts} attempts: ${lastError?.message || 'Unknown error'}`, {
+    code: isRateLimited ? 'RATE_LIMITED' : 'AI_UNAVAILABLE',
+    statusCode: isRateLimited ? 429 : 503,
+    retryable: true,
+    finishReason: lastError?.finishReason || null,
+    cause: lastError,
+  });
 };
 
 // ── Standard chat ──────────────────────────────────────────────────────────────

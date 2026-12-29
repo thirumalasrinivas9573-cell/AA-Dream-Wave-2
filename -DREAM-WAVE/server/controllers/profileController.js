@@ -199,7 +199,9 @@ exports.updateProfile = async (req, res) => {
     profile.revision += 1
     await profile.save()
     if (updates.displayName) await User.updateOne({ _id: userId }, { $set: { name: updates.displayName } })
-    if (updates.profilePhoto) await User.updateOne({ _id: userId }, { $set: { profileImage: updates.profilePhoto } })
+    if (Object.prototype.hasOwnProperty.call(updates, 'profilePhoto')) {
+      await User.updateOne({ _id: userId }, { $set: { profileImage: updates.profilePhoto || '' } })
+    }
     return res.json({ success: true, profile })
   } catch (error) {
     if (error.name === 'ValidationError') return fail(res, 400, error.message, 'VALIDATION_ERROR')

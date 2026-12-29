@@ -101,9 +101,9 @@ function estimateAiCostUsd(model, tokensIn, tokensOut) {
   const m = String(model || '').toLowerCase();
   let inPerM = 0.15;
   let outPerM = 0.6;
-  if (m.includes('gpt-4o') && !m.includes('mini')) {
-    inPerM = 2.5;
-    outPerM = 10;
+  if (m.includes('pro') || m.includes('120b') || m.includes('70b')) {
+    inPerM = 1.25;
+    outPerM = 5.0;
   } else if (m.includes('fallback') || m === 'local') {
     return 0;
   }

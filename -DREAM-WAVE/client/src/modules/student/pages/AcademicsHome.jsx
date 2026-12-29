@@ -99,7 +99,7 @@ export default function AcademicsHome() {
     <StudentLayout>
       <div className="flex flex-col gap-6 w-full">
         {/* Page Hero */}
-        <header className="p-6 md:p-8 rounded-stitch bg-surface border border-divider shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <header className="p-6 md:p-8 rounded-stitch bg-surface border border-divider shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1 max-w-xl">
             <span className="text-xs font-bold tracking-widest text-brand-primary uppercase">
               ACADEMIC INTELLIGENCE 3.0
@@ -160,7 +160,7 @@ export default function AcademicsHome() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Academic Profile Panel */}
-          <article className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+          <article className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
             <h2 className="font-heading font-bold text-base text-content-heading">Academic Profile</h2>
             <form onSubmit={saveProfile} className="space-y-3">
               <div className="space-y-1">
@@ -192,7 +192,7 @@ export default function AcademicsHome() {
           </article>
 
           {/* Priority Today Panel */}
-          <article className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+          <article className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
             <h2 className="font-heading font-bold text-base text-content-heading">Priority Today</h2>
             {data.upcomingExam ? (
               <div className="p-4 rounded-xl bg-brand-primary/10 border border-brand-primary/20 space-y-2">
@@ -225,7 +225,7 @@ export default function AcademicsHome() {
         </div>
 
         {/* Subjects List Panel */}
-        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
           <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h2 className="font-heading font-bold text-base text-content-heading">Subjects</h2>

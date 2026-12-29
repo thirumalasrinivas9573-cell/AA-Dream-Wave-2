@@ -54,7 +54,11 @@ export default function Profile() {
 
   const saveProfile = async (payload) => {
     const next = await update(payload)
-    updateUser({ name: next.displayName, profileImage: next.profilePhoto })
+    updateUser({
+      name: next.displayName,
+      profileImage: next.profilePhoto || '',
+      avatarUpdatedAt: Date.now(),
+    })
   }
 
   const upload = async (file, purpose) => {
@@ -64,10 +68,10 @@ export default function Profile() {
     try {
       const { data } = await profileApi.upload(file, purpose)
       if (purpose === 'profile-photo') {
-        setProfile((current) => ({ ...current, profilePhoto: data.asset.url }))
-        updateUser({ profileImage: data.asset.url })
+        setProfile((current) => ({ ...current, profilePhoto: data.asset.url, updatedAt: new Date().toISOString() }))
+        updateUser({ profileImage: data.asset.url, avatarUpdatedAt: Date.now() })
       }
-      if (purpose === 'cover-banner') setProfile((current) => ({ ...current, coverBanner: data.asset.url }))
+      if (purpose === 'cover-banner') setProfile((current) => ({ ...current, coverBanner: data.asset.url, updatedAt: new Date().toISOString() }))
       return data.asset.url
     } catch (requestError) {
       setError(requestError.userMessage || requestError.response?.data?.message || 'Upload failed.')
@@ -161,7 +165,7 @@ export default function Profile() {
           <>
             <LearningStats summary={summary} />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <section className="lg:col-span-2 p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+              <section className="lg:col-span-2 p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
                 <header className="flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-bold text-brand-primary uppercase tracking-wider">ABOUT</span>
@@ -240,7 +244,7 @@ export default function Profile() {
         {tab === 'learning' && (
           <>
             <LearningStats summary={summary} />
-            <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+            <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
               <header>
                 <span className="text-[10px] font-bold text-brand-primary uppercase tracking-wider">PROGRESS SUMMARY</span>
                 <h2 className="font-heading font-bold text-lg text-content-heading">Learning Profile</h2>

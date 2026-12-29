@@ -21,5 +21,37 @@ function invalidate(prefix = 'research:') {
   cacheService.invalidate(prefix)
 }
 
-export default { list, workspace, invalidate, api: researchWorkspaceApi }
+async function downloadReportCsv(workspaceId, reportId, title = 'research-report') {
+  try {
+    const response = await researchWorkspaceApi.exportReport(workspaceId, reportId)
+    const slug = String(title || 'research-report')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'research-report'
+    const dateStr = new Date().toISOString().slice(0, 10)
+    const filename = `${slug}-${dateStr}.csv`
+    const blob = response.data instanceof Blob
+      ? response.data
+      : new Blob([response.data], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    return filename
+  } catch (err) {
+    if (err?.response?.data instanceof Blob) {
+      try {
+        const txt = await err.response.data.text()
+        const parsed = JSON.parse(txt)
+        if (parsed?.message) err.userMessage = parsed.message
+      } catch { /* ignore */ }
+    }
+    throw err
+  }
+}
 
+export default { list, workspace, invalidate, downloadReportCsv, api: researchWorkspaceApi }

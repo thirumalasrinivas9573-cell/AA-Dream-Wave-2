@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTheme, STITCH_THEMES } from '../context/ThemeContext'
 
@@ -6,6 +6,7 @@ export function ThemeSelector({ variant = 'segmented', className = '', style = {
   const { stitchTheme, setStitchTheme, themes = STITCH_THEMES } = useTheme()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
+  const instanceId = useId()
 
   useEffect(() => {
     if (!dropdownOpen) return
@@ -30,9 +31,9 @@ export function ThemeSelector({ variant = 'segmented', className = '', style = {
   if (variant === 'segmented') {
     return (
       <div
-        role="group"
+        role="radiogroup"
         aria-label="Select Stitch UI Theme"
-        className={`flex items-center bg-surface border border-divider rounded-xl p-1 gap-1 relative select-none shadow-sm overflow-x-auto ${className}`}
+        className={`grid grid-cols-2 bg-surface border border-divider rounded-xl p-1 gap-1 relative select-none shadow-sm w-full ${className}`}
         style={style}
       >
         {themes.map(({ id, name, icon, mode }) => {
@@ -45,20 +46,20 @@ export function ThemeSelector({ variant = 'segmented', className = '', style = {
               aria-checked={isActive}
               title={`${name} (${mode})`}
               onClick={() => setStitchTheme(id)}
-              className={`flex-1 min-w-[110px] relative flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border-0 text-xs font-semibold cursor-pointer transition-all duration-150 ${
+              className={`min-w-0 relative flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border-0 text-[11px] font-semibold cursor-pointer transition-all duration-150 ${
                 isActive
-                  ? 'text-brand-primary bg-surface-elevated shadow-xs border border-focus'
+                  ? 'text-brand-primary bg-surface-elevated shadow-sm border border-focus'
                   : 'text-content-muted hover:text-content-heading hover:bg-surface-elevated/50'
               }`}
             >
               {isActive && (
                 <motion.div
-                  layoutId="activeStitchTheme"
+                  layoutId={`activeStitchTheme-${instanceId}`}
                   transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                   className="absolute inset-0 rounded-lg bg-brand-primary/10 border border-brand-primary/30 z-0"
                 />
               )}
-              <span className="material-symbols-outlined text-[15px] z-10">{icon}</span>
+              <span className="material-symbols-outlined text-[14px] shrink-0 z-10">{icon}</span>
               <span className="truncate z-10">{name}</span>
             </button>
           )
@@ -75,7 +76,7 @@ export function ThemeSelector({ variant = 'segmented', className = '', style = {
         aria-expanded={dropdownOpen}
         title={`Theme: ${activeThemeObj.name}`}
         onClick={() => setDropdownOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-divider bg-surface text-content-heading text-xs font-semibold shadow-xs hover:border-brand-primary transition-all cursor-pointer"
+        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-divider bg-surface text-content-heading text-xs font-semibold shadow-sm hover:border-brand-primary transition-all cursor-pointer"
       >
         <span className="material-symbols-outlined text-[18px] text-brand-primary">{activeThemeObj.icon}</span>
         <span className="truncate">{activeThemeObj.name}</span>

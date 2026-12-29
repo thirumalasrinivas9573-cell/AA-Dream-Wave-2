@@ -14,6 +14,8 @@ const LibraryReadingSession = require('../models/LibraryReadingSession');
 const Goal = require('../models/Goal');
 const { paginate } = require('../utils/portalHelpers');
 const { openai, getModel } = require('../utils/openaiClient');
+const { callJsonWithRetry } = require('../utils/aiJson');
+const { AiError, sendAiError } = require('../utils/aiError');
 const { getInstitutionForUser, getCompanyForUser } = require('../utils/portalHelpers');
 
 const fail = (res, err, status = 500) =>
@@ -675,38 +677,54 @@ async function runBookAi(book, mode, focus = '') {
     explain: `${base}\nExplain the concept "${focus || 'core idea'}" in simple language for students (1-2 paragraphs).`,
   };
 
-  let result = {};
-  try {
+  const isTextMode = mode === 'summary' || mode === 'chapter' || mode === 'explain';
+  if (isTextMode) {
     const completion = await openai.chat.completions.create({
       model: getModel(),
       messages: [{ role: 'user', content: prompts[mode] || prompts.summary }],
       max_tokens: 1200,
       temperature: 0.4,
     });
-    const raw = completion.choices[0]?.message?.content || '';
-    if (mode === 'summary' || mode === 'chapter' || mode === 'explain') {
-      result = mode === 'summary' ? { summary: raw } : mode === 'chapter' ? { chapterSummary: raw } : { explanation: raw };
-      if (mode === 'summary') {
-        book.aiSummary = raw;
-        await book.save();
-      }
-    } else {
-      const match = raw.match(/\{[\s\S]*\}/);
-      const parsed = match ? JSON.parse(match[0]) : {};
-      result = parsed;
-      if (cacheKey && parsed) {
-        if (mode === 'keypoints') book.aiKeyPoints = parsed.keyPoints || [];
-        if (mode === 'flashcards') book.aiFlashcards = parsed.flashcards || [];
-        if (mode === 'questions') book.aiQuestions = parsed.questions || [];
-        if (mode === 'roadmap') book.aiRoadmap = parsed.roadmap || [];
-        await book.save();
-      }
+    const raw = String(completion.choices[0]?.message?.content || '').trim();
+    if (!raw) {
+      throw new AiError('AI returned empty book response.', {
+        code: 'AI_UNAVAILABLE',
+        statusCode: 503,
+        retryable: true,
+      });
     }
-  } catch {
-    if (mode === 'summary') result = { summary: book.description || 'Summary unavailable.' };
-    else result = { error: 'AI unavailable', fallback: book.description || '' };
+    if (mode === 'summary') {
+      book.aiSummary = raw;
+      await book.save();
+      return { summary: raw };
+    }
+    return mode === 'chapter' ? { chapterSummary: raw } : { explanation: raw };
   }
-  return result;
+
+  const parsed = await callJsonWithRetry(openai, {
+    model: getModel(),
+    messages: [{ role: 'user', content: prompts[mode] || prompts.summary }],
+    max_tokens: 1200,
+    temperature: 0.4,
+    response_format: { type: 'json_object' },
+  }, { label: `libraryController.runBookAi.${mode}` });
+
+  if (cacheKey && parsed) {
+    if (mode === 'keypoints' && Array.isArray(parsed.keyPoints) && parsed.keyPoints.length) {
+      book.aiKeyPoints = parsed.keyPoints;
+      await book.save();
+    } else if (mode === 'flashcards' && Array.isArray(parsed.flashcards) && parsed.flashcards.length) {
+      book.aiFlashcards = parsed.flashcards;
+      await book.save();
+    } else if (mode === 'questions' && Array.isArray(parsed.questions) && parsed.questions.length) {
+      book.aiQuestions = parsed.questions;
+      await book.save();
+    } else if (mode === 'roadmap' && Array.isArray(parsed.roadmap) && parsed.roadmap.length) {
+      book.aiRoadmap = parsed.roadmap;
+      await book.save();
+    }
+  }
+  return parsed;
 }
 
 exports.aiSummary = async (req, res) => {
@@ -715,7 +733,7 @@ exports.aiSummary = async (req, res) => {
     if (!book) return res.status(404).json({ success: false, message: 'Book not found' });
     const data = await runBookAi(book, 'summary');
     res.json({ success: true, ...data });
-  } catch (err) { return fail(res, err); }
+  } catch (err) { return sendAiError(res, err, 'libraryController.aiSummary'); }
 };
 
 exports.aiTools = async (req, res) => {
@@ -726,7 +744,7 @@ exports.aiTools = async (req, res) => {
     const focus = req.query.focus || req.body.focus || '';
     const data = await runBookAi(book, mode, focus);
     res.json({ success: true, mode, ...data });
-  } catch (err) { return fail(res, err); }
+  } catch (err) { return sendAiError(res, err, 'libraryController.aiTools'); }
 };
 
 exports.listCollections = async (req, res) => {

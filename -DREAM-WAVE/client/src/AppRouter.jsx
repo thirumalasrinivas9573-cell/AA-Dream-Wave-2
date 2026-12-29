@@ -8,7 +8,7 @@
 import { Suspense, lazy } from 'react'
 import { Routes, Route, Navigate, useLocation, useParams, Outlet } from 'react-router-dom'
 import { useAuth } from '@shared/context/AuthContext'
-import { PORTAL_DASHBOARD } from '@shared/auth/portalSession'
+import { PORTAL_DASHBOARD, PORTALS, getSelectedPortal } from '@shared/auth/portalSession'
 import Landing from '@shared/pages/Landing'
 import StatusPage from '@shared/pages/StatusPage'
 
@@ -64,7 +64,8 @@ function PrivateRoute({ children, module, roles }) {
   if (loading) return <PageLoader />
 
   if (!user) {
-    return <Navigate to={`/${module}/login`} replace state={{ from: location }} />
+    const loginPortal = module || getSelectedPortal('student') || 'student'
+    return <Navigate to={`/${loginPortal}/login`} replace state={{ from: location }} />
   }
 
   // Require an explicit role — never coerce missing role to "student"
@@ -152,7 +153,14 @@ export default function AppRouter() {
 
         <Route path="discover" element={<DiscoveryPage />} />
         <Route path="discover/:id" element={<PromotionDetail />} />
-        <Route path="notifications" element={<NotificationsPage />} />
+        <Route
+          path="notifications"
+          element={(
+            <PrivateRoute roles={PORTALS}>
+              <NotificationsPage />
+            </PrivateRoute>
+          )}
+        />
         <Route path="institutions" element={<InstitutionsDirectory />} />
         <Route path="institutions/compare" element={<InstitutionsCompare />} />
         <Route path="institutions/:slug" element={<InstitutionPublicProfile />} />

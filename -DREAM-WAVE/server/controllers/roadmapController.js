@@ -10,6 +10,7 @@ const LearningProfile = require('../models/LearningProfile')
 const LearningProgress = require('../models/LearningProgress')
 const notificationService = require('../services/notificationService')
 const { syncGoalProgress } = require('../services/progressEngine')
+const { sendAiError } = require('../utils/aiError')
 
 const fail = (res, status, message, code = 'ROADMAP_ERROR') => res.status(status).json({ success: false, code, message })
 const validId = (id) => mongoose.isValidObjectId(id)
@@ -439,9 +440,7 @@ exports.createRoadmap = async (req, res) => {
     return res.json({ success: true, roadmap: savedRoadmap })
   } catch (error) {
     const goalIdStr = goal?._id ? String(goal._id) : (req.body?.goalId || 'unknown')
-    const finishReason = error.finishReason || 'unknown'
-    console.error(`[roadmapController.createRoadmap] Failed for goalId: ${goalIdStr}, finishReason: ${finishReason}, error: ${error.message}`)
-    return fail(res, 502, 'Failed to generate roadmap. Please try again.', 'AI_SERVICE_ERROR')
+    return sendAiError(res, error, `roadmapController.createRoadmap(goalId=${goalIdStr})`)
   } finally {
     activeGenerations.delete(lockKey)
   }

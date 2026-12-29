@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Dialog, EmptyState, FormField, LoadingState } from '@shared/components/ui'
+import { Button, Dialog, EmptyState, FormField, LoadingState, ProgressRing } from '@shared/components/ui'
 
 export const TASK_STATUSES = ['todo', 'in-progress', 'paused', 'completed', 'archived']
 export const TASK_PRIORITIES = ['High', 'Medium', 'Low']
@@ -361,7 +361,14 @@ export function TaskAnalyticsView({ analytics }) {
         </div>
       </article>
       <article className="task-analytics__completion">
-        <div style={{ '--task-rate': `${analytics.completionRate || 0}%` }}><strong>{analytics.completionRate || 0}%</strong><span>completion</span></div>
+        <ProgressRing
+          value={analytics.completionRate || 0}
+          size={124}
+          strokeWidth={10}
+          sublabel="completion"
+          zeroHint="Complete your first task"
+          ariaLabel={`Task completion: ${analytics.completionRate || 0}%`}
+        />
         <p>{analytics.completed || 0} completed · {analytics.overdue || 0} overdue</p>
       </article>
       <article>

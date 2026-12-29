@@ -30,12 +30,30 @@ services:
         value: "true"
       - key: CLIENT_URL
         sync: false
+      - key: EXTRA_CORS_ORIGINS
+        sync: false
       - key: PUBLIC_APP_URL
         sync: false
       - key: STUDENT_ASSET_ROOT
         value: /var/data/dream-wave/student-profiles
-      - key: OPENAI_API_KEY
+      - key: COMMUNITY_MEDIA_ROOT
+        value: /var/data/dream-wave/community-media
+      - key: LIBRARY_STORAGE_ROOT
+        value: /var/data/dream-wave/library
+      - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: AI_PROVIDER_PRIMARY
+        value: gemini
+      - key: AI_PROVIDER_FALLBACK
+        value: groq
+      - key: AI_TIMEOUT_MS
+        value: "25000"
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM

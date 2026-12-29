@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, ErrorState, LoadingState } from '@shared/components/ui'
+import { ErrorState, LoadingState } from '@shared/components/ui'
 import { profileApi } from '@shared/services/api'
 import profileService from '@shared/services/profileService'
 import StudentLayout from '../layouts/StudentLayout'
@@ -23,7 +23,7 @@ function Toggle({ value, onChange, label }) {
       onClick={() => onChange(!value)}
     >
       <span
-        className={`inline-block w-4 h-4 rounded-full bg-white shadow-xs transform transition-transform duration-200 ease-in-out mt-1 ${
+        className={`inline-block w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-in-out mt-1 ${
           value ? 'translate-x-6' : 'translate-x-1'
         }`}
       />
@@ -122,7 +122,7 @@ export default function Settings() {
         </header>
 
         {/* Account Info */}
-        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
           <header className="flex items-center justify-between">
             <h2 className="font-heading font-bold text-lg text-content-heading">Account Information</h2>
             <Link to="/student/profile" className="text-xs font-semibold text-brand-primary hover:underline">
@@ -150,7 +150,7 @@ export default function Settings() {
         </section>
 
         {/* Privacy Settings */}
-        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
           <div>
             <span className="text-[10px] font-bold text-brand-primary uppercase tracking-wider">PUBLIC PORTFOLIO</span>
             <h2 className="font-heading font-bold text-lg text-content-heading">Privacy & Discoverability</h2>
@@ -207,7 +207,7 @@ export default function Settings() {
         </section>
 
         {/* Preferences & Theme Section */}
-        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-xs space-y-4">
+        <section className="p-6 rounded-stitch bg-surface border border-divider shadow-sm space-y-4">
           <div>
             <span className="text-[10px] font-bold text-brand-primary uppercase tracking-wider">PERSONAL EXPERIENCE</span>
             <h2 className="font-heading font-bold text-lg text-content-heading">Preferences & Themes</h2>

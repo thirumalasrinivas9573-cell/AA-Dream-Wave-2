@@ -1280,11 +1280,40 @@ async function getRelatedContext(userId, { entityType, entityId, limit = 8 } = {
   }))
 }
 
+async function removeEdgesForEntity(studentId, entityType, entityId) {
+  if (!entityId) return { deletedCount: 0 }
+  try {
+    const KnowledgeGraphEdge = require('../models/KnowledgeGraphEdge')
+    const idStr = String(entityId)
+    const orFilter = [
+      { sourceType: entityType, sourceId: entityId },
+      { targetType: entityType, targetId: entityId },
+    ]
+    const filter = studentId ? { studentId, $or: orFilter } : { $or: orFilter }
+    const [graphEdgeRes, nodeDocs] = await Promise.all([
+      KnowledgeGraphEdge.deleteMany(filter).catch(() => ({ deletedCount: 0 })),
+      KnowledgeNode.find({ refType: entityType, refId: entityId }).select('key').lean().catch(() => []),
+    ])
+    const keys = (nodeDocs || []).map((n) => n.key).filter(Boolean)
+    if (keys.length) {
+      await Promise.all([
+        KnowledgeEdge.deleteMany({ $or: [{ from: { $in: keys } }, { to: { $in: keys } }] }).catch(() => null),
+        KnowledgeNode.deleteMany({ key: { $in: keys } }).catch(() => null),
+      ])
+    }
+    return { deletedCount: (graphEdgeRes?.deletedCount || 0) + keys.length, entityId: idStr }
+  } catch (err) {
+    logger.warn(`[knowledgeGraphService.removeEdgesForEntity] ${err.message}`)
+    return { deletedCount: 0 }
+  }
+}
+
 module.exports = {
   isEnabled,
   syncFromCanonical,
   getGraphSummary,
   getRelatedContext,
+  removeEdgesForEntity,
   normKey,
   upsertNode,
   upsertEdge,

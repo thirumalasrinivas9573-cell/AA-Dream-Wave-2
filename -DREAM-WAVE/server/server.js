@@ -37,23 +37,28 @@ try {
   process.exit(1)
 }
 
-// Validate Gemini API Key (required for server operation)
-if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_API_KEY.trim()) {
-  log.error('FATAL: GEMINI_API_KEY is missing or empty. Please set GEMINI_API_KEY in server/.env')
-  process.exit(1)
-}
-
-// Validate Resend / email configuration (fatal in production)
+// Validate AI providers (Gemini primary / Groq fallback) and print startup summary (names/models only)
+const { validateAndSummarizeAiProviders } = require('./utils/openaiClient')
 try {
-  validateEmailEnv({ fatalInProduction: true })
+  validateAndSummarizeAiProviders({ fatalInProduction: true, log })
 } catch (err) {
   log.error(err.message)
   process.exit(1)
 }
 
-// Validate Twilio Verify (fatal in production)
+// Validate Resend / email configuration (non-fatal warning unless OTP is enforced)
+const enforceEmailOtp = process.env.ENFORCE_OTP === 'true' || process.env.ENFORCE_EMAIL_OTP === 'true'
 try {
-  validateTwilioEnv({ fatalInProduction: true })
+  validateEmailEnv({ fatalInProduction: enforceEmailOtp })
+} catch (err) {
+  log.error(err.message)
+  process.exit(1)
+}
+
+// Validate Twilio Verify (non-fatal warning unless OTP is enforced)
+const enforcePhoneOtp = process.env.ENFORCE_OTP === 'true' || process.env.ENFORCE_PHONE_OTP === 'true'
+try {
+  validateTwilioEnv({ fatalInProduction: enforcePhoneOtp })
 } catch (err) {
   log.error(err.message)
   process.exit(1)
@@ -96,24 +101,52 @@ if (process.env.TRUST_PROXY) {
 }
 
 // ── CORS origin resolver ──────────────────────────────────────────────────────
-// Localhost + explicit CLIENT_URL / EXTRA_CORS_ORIGINS (comma-separated)
+// Localhost (dev) + explicit CLIENT_URL / EXTRA_CORS_ORIGINS / VERCEL_URL (comma-separated)
+const normalizeOrigin = (value) => String(value || '').trim().replace(/\/+$/, '')
+const splitOrigins = (raw) =>
+  String(raw || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean)
+
+const matchesOriginRule = (origin, rule) => {
+  if (!rule) return false
+  if (origin === rule) return true
+  const wildcard = rule.startsWith('https://*.')
+    ? rule.slice('https://*'.length)
+    : rule.startsWith('*.')
+      ? rule.slice(1)
+      : null
+  if (!wildcard) return false
+  try {
+    const url = new URL(origin)
+    return url.protocol === 'https:' && url.hostname.endsWith(wildcard) && url.hostname.length > wildcard.length
+  } catch {
+    return false
+  }
+}
+
 const corsOrigin = (origin, callback) => {
   if (!origin) return callback(null, true) // curl / mobile / server-to-server
-  const extras = String(process.env.EXTRA_CORS_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
+  const normalized = normalizeOrigin(origin)
+  const clientOrigins = splitOrigins(process.env.CLIENT_URL)
+  const publicOrigins = splitOrigins(process.env.PUBLIC_APP_URL)
+  const extras = splitOrigins(process.env.EXTRA_CORS_ORIGINS)
+  const vercelOrigin = process.env.VERCEL_URL
+    ? normalizeOrigin(/^https?:\/\//i.test(process.env.VERCEL_URL) ? process.env.VERCEL_URL : `https://${process.env.VERCEL_URL}`)
+    : ''
+
   const localAllowed = process.env.NODE_ENV !== 'production' && (
-    /^https?:\/\/localhost(:\d+)?$/.test(origin) ||
-    /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(origin) ||
-    /\.trycloudflare\.com$/.test(origin)
+    /^https?:\/\/localhost(:\d+)?$/.test(normalized) ||
+    /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(normalized) ||
+    /\.trycloudflare\.com$/.test(normalized)
   )
   const ok =
     localAllowed ||
-    /\.netlify\.app$/.test(origin) ||
-    /\.netlify\.live$/.test(origin) ||
-    (process.env.CLIENT_URL && origin === process.env.CLIENT_URL) ||
-    extras.includes(origin)
+    clientOrigins.includes(normalized) ||
+    publicOrigins.includes(normalized) ||
+    (vercelOrigin && normalized === vercelOrigin) ||
+    extras.some((rule) => matchesOriginRule(normalized, rule))
 
   if (ok) return callback(null, true)
   log.warn(`CORS blocked: ${origin}`)
@@ -202,7 +235,12 @@ const loginLimiter = rateLimit({
   standardHeaders: true,
   message: { success: false, message: 'Too many login attempts. Please wait and try again.' },
 })
-const aiLimiter   = rateLimit({ windowMs: 60*1000,    max: 40,  standardHeaders: true, message: { success: false, message: 'AI rate limit. Please wait.' } })
+const aiLimiter   = rateLimit({
+  windowMs: 60*1000,
+  max: 40,
+  standardHeaders: true,
+  message: { success: false, code: 'RATE_LIMITED', message: 'AI rate limit reached. Please wait a moment and try again.', retryable: true },
+})
 const apiLimiter  = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 500,
@@ -212,9 +250,27 @@ const apiLimiter  = rateLimit({
 })
 app.use('/api/auth/login', loginLimiter)
 app.use('/api/auth', authLimiter)
-app.use('/api/ai',   aiLimiter)
+app.use('/api/ai', aiLimiter)
 app.use('/api/mentor', aiLimiter)
-app.use('/api',      apiLimiter)
+app.use('/api/roadmap', aiLimiter)
+app.use('/api/lesson', aiLimiter)
+app.use('/api/report', aiLimiter)
+app.use('/api/goals', aiLimiter)
+app.use('/api/planner', aiLimiter)
+app.use('/api/library/books/:id/ai', aiLimiter)
+app.use('/api/library/books/:id/summary', aiLimiter)
+app.use('/api/library/books/:id/reading-assistant', aiLimiter)
+app.use('/api/library/books/:id/practice-questions', aiLimiter)
+app.use('/api/library/books/:id/revision-cards', aiLimiter)
+app.use('/api/library/search/natural', aiLimiter)
+app.use('/api/books/recommend', aiLimiter)
+app.use('/api/books/:id/prepare-ai', aiLimiter)
+app.use('/api/books/:id/ai', aiLimiter)
+app.use('/api/books/:id/chapters/:chapterId/ai', aiLimiter)
+app.use('/api/institution/public/:slug/insights', aiLimiter)
+app.use('/api/institution/courses/:id/insights', aiLimiter)
+app.use('/api/company/public/:slug/insights', aiLimiter)
+app.use('/api', apiLimiter)
 
 // Stripe webhook needs raw body BEFORE json parser
 app.use('/api/payment/webhook', express.raw({ type: 'application/json' }))
@@ -304,7 +360,7 @@ app.get('/api/test',  (_req, res) => res.json({ success: true, message: 'Dream W
 app.use('/api/auth',      authRoutes)
 app.use('/api/ai/orchestration', require('./routes/multiAgentOrchestration'))
 app.use('/api/personalization', require('./routes/contextPersonalization'))
-app.use('/api/search', require('./routes/knowledgeDiscovery'))
+app.use('/api/knowledge-search', require('./routes/knowledgeDiscovery'))
 app.use('/api/research/workspace', require('./routes/researchWorkspace'))
 app.use('/api/learning', require('./routes/adaptiveLearning'))
 app.use('/api/adaptive', require('./routes/adaptive'))
@@ -322,7 +378,7 @@ app.use('/api/community', communityRoutes)
 app.use('/api/payment',   paymentRoutes)
 app.use('/api/admin',     adminRoutes)
 // Lasya institution sub-modules (specific paths before general /api/institution)
-app.use('/api/institution/students', require('./routes/institutionStudents'))
+app.use('/api/institution/enterprise/students', require('./routes/institutionStudents'))
 app.use('/api/institution/placements', require('./routes/institutionPlacements'))
 app.use('/api/institution/programs', require('./routes/institutionPrograms'))
 app.use('/api/company/programs', require('./routes/institutionPrograms'))
@@ -375,10 +431,26 @@ app.use('/api/company/talent', require('./routes/companyTalent'))
 app.use('/api/institution/talent-intelligence', require('./routes/institutionTalentIntelligence'))
 app.use('/api/institution/campus-command-center', require('./routes/campusCommandCenter'))
 app.use('/api/events', require('./routes/events'))
+app.use('/api/assets', require('./routes/assets'))
 
 // ── Global error handler ──────────────────────────────────────────────────────
 app.use((err, req, res, _next) => {
   log.error(`${req.method} ${req.path} →`, err.message)
+  if (err.name === 'CastError' || err.name === 'BSONError') {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_ID',
+      message: 'Invalid resource identifier.',
+    })
+  }
+  if (err.name === 'MulterError') {
+    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400
+    return res.status(status).json({
+      success: false,
+      code: err.code || 'UPLOAD_ERROR',
+      message: err.message || 'File upload failed.',
+    })
+  }
   if (err.name === 'ValidationError') {
     const msg = Object.values(err.errors).map(v => v.message).join(', ')
     return res.status(400).json({ success: false, message: msg })
@@ -400,6 +472,16 @@ app.use((err, req, res, _next) => {
     return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' })
   if (err.message?.startsWith('CORS'))
     return res.status(403).json({ success: false, message: err.message })
+  if (err.isAiError || err.statusCode === 429 || err.status === 429 || err.code === 'AI_UNAVAILABLE' || err.code === 'AI_TIMEOUT' || err.code === 'RATE_LIMITED') {
+    const { normalizeAiError } = require('./utils/aiError')
+    const norm = normalizeAiError(err)
+    return res.status(norm.statusCode).json({
+      success: false,
+      code: norm.code,
+      message: norm.message,
+      retryable: norm.retryable,
+    })
+  }
   const status = err.statusCode || 500
   res.status(status).json({
     success: false,

@@ -26,7 +26,7 @@ export const DashboardPanel = memo(function DashboardPanel({
     <section className={`dw-panel ${className}`.trim()} aria-label={ariaLabel || title}>
       <header className="dw-panel__header">
         <div className="dw-panel__title">
-          {icon && <span aria-hidden="true">{icon}</span>}
+          {icon && <span className="material-symbols-outlined text-[18px] text-brand-primary" aria-hidden="true">{icon}</span>}
           <h2>{title}</h2>
         </div>
         {action}
@@ -39,7 +39,7 @@ export const DashboardPanel = memo(function DashboardPanel({
 export const DashboardStat = memo(function DashboardStat({ label, value, icon, to, tone = 'purple', loading }) {
   return (
     <Link className={`dw-stat dw-stat--${tone}`} to={to} aria-label={`${label}: ${loading ? 'loading' : value}`}>
-      <span className="dw-stat__icon" aria-hidden="true">{icon}</span>
+      <span className="dw-stat__icon material-symbols-outlined" aria-hidden="true">{icon}</span>
       <span>
         <strong>{loading ? '—' : value}</strong>
         <small>{label}</small>
@@ -79,8 +79,8 @@ export const ActivityList = memo(function ActivityList({ items, loading, emptyMe
     <ol className="dw-activity-list">
       {items.map((item) => (
         <li key={item.id}>
-          <span className={`dw-activity-list__icon dw-activity-list__icon--${item.tone || 'purple'}`} aria-hidden="true">
-            {item.icon}
+          <span className={`dw-activity-list__icon material-symbols-outlined dw-activity-list__icon--${item.tone || 'purple'}`} aria-hidden="true">
+            {item.icon || (item.type === 'goal' ? 'flag' : item.type === 'task' ? 'check_circle' : 'history')}
           </span>
           <div>
             <strong>{item.title}</strong>
@@ -219,13 +219,13 @@ export function NotificationCenter({ items, unread, loading, onMarkRead, onPin }
 export const InsightGrid = memo(function InsightGrid({ items }) {
   return (
     <div className="dw-insight-grid">
-      {items.map((item) => (
-        <article key={item.key} className={`dw-insight dw-insight--${item.tone || 'purple'}`} data-integration-key={item.key}>
-          <span aria-hidden="true">{item.icon}</span>
-          <small>{item.label}</small>
-          <strong>{item.value || 'Ready for recommendation'}</strong>
-          <p>{item.detail || 'Personalized results will appear when this insight source is connected.'}</p>
-          {item.to && <Link to={item.to}>Explore <span aria-hidden="true">→</span></Link>}
+      {items.map((item, idx) => (
+        <article key={item.key || item.id || idx} className={`dw-insight dw-insight--${item.tone || 'purple'}`} data-integration-key={item.key || item.id}>
+          {item.icon && <span className="material-symbols-outlined text-[18px] text-brand-primary" aria-hidden="true">{item.icon}</span>}
+          <small>{item.label || item.kind}</small>
+          <strong>{item.value || item.title || 'Ready for recommendation'}</strong>
+          <p>{item.detail || item.message || 'Personalized results will appear when this insight source is connected.'}</p>
+          {(item.to || item.url) && <Link to={item.to || item.url}>{item.actionText || 'Explore'} <span aria-hidden="true">→</span></Link>}
         </article>
       ))}
     </div>
@@ -383,7 +383,7 @@ export const PlanMyDayDialog = memo(function PlanMyDayDialog({ open, preview, lo
           <ul className="dw-schedule-list">
             {(preview.items || []).filter((item) => item.selected !== false).map((item) => (
               <li key={item.taskId || item.title}>
-                <span className="dw-list-icon">▣</span>
+                <span className="dw-list-icon material-symbols-outlined text-[16px]" aria-hidden="true">checklist</span>
                 <span>
                   <strong>{item.title}</strong>
                   <small>{item.startTime ? `${item.startTime} · ${item.durationMinutes} min` : `${item.durationMinutes || 30} min`}</small>

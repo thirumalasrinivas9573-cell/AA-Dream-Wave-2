@@ -17,21 +17,21 @@
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8C7AE6;
+  color: var(--primary);
   font-weight: 700;
 }
 
 .dw-daily__hero h1 {
   margin: 0 0 6px;
   font-size: clamp(1.45rem, 2.4vw, 2rem);
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-daily__hero p,
 .dw-daily__note,
 .dw-daily__panel p {
   margin: 0;
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-daily__hero-actions,
@@ -47,19 +47,23 @@
 .dw-daily__now {
   padding: 18px;
   border-radius: 16px;
-  border: 1px solid rgba(140, 122, 230, 0.28);
-  background: linear-gradient(135deg, rgba(140, 122, 230, 0.15), rgba(167, 216, 240, 0.2));
-  box-shadow: 0 8px 24px rgba(140, 122, 230, 0.08);
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border-subtle));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 14%, var(--bg-surface)),
+    color-mix(in srgb, var(--secondary) 12%, var(--bg-surface))
+  );
+  box-shadow: var(--shadow-card);
 }
 
 .dw-daily__now h2 {
   margin: 0 0 8px;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-daily__now p {
   margin: 0 0 6px;
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-daily__grid {
@@ -78,16 +82,16 @@
 .dw-daily__panel {
   padding: 14px 16px;
   border-radius: 14px;
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(140, 122, 230, 0.08);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .dw-daily__panel h2,
 .dw-daily__panel h3 {
   margin: 0 0 8px;
   font-size: 1rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-daily__bucket {
@@ -99,7 +103,7 @@
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #8C7AE6;
+  color: var(--primary);
 }
 
 .dw-daily__bucket ul,
@@ -116,8 +120,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid rgba(139, 132, 163, 0.15);
-  color: #3A3153;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-heading);
 }
 
 .dw-daily__bucket li:first-child,
@@ -129,7 +133,7 @@
 .dw-daily__align {
   display: block;
   margin-top: 4px;
-  color: #8B84A3;
+  color: var(--text-muted);
   font-size: 0.78rem;
 }
 
@@ -137,24 +141,24 @@
   display: inline-block;
   padding: 8px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #F3EEFA;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
   text-decoration: none;
-  color: #3A3153;
+  color: var(--text-heading);
   font-size: 0.85rem;
 }
 
 .dw-daily__prompts a:focus-visible,
 .dw-daily__row-actions a:focus-visible,
 .dw-daily button:focus-visible {
-  outline: 2px solid #8C7AE6;
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
 .dw-daily__breakdown {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid rgba(139, 132, 163, 0.15);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .dw-daily__breakdown-form {
@@ -167,9 +171,9 @@
   min-height: 42px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid rgba(139, 132, 163, 0.22);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px solid var(--border-input, var(--border-subtle));
+  background: var(--bg-input, var(--bg-surface-elevated));
+  color: var(--text-heading);
   font: inherit;
 }
 
@@ -177,9 +181,9 @@
   margin-top: 12px;
   padding: 12px;
   border-radius: 12px;
-  border: 1px dashed rgba(140, 122, 230, 0.35);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border-subtle));
+  background: var(--bg-surface-elevated);
+  color: var(--text-heading);
 }
 
 .dw-daily__proposal ol {

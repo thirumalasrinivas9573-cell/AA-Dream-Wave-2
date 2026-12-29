@@ -401,7 +401,9 @@ exports.deleteGoal = async (req, res) => {
     await Promise.all([
       Roadmap.deleteMany({ goalId: goal._id, userId: req.user._id }),
       Task.deleteMany({ goalId: goal._id, userId: req.user._id }),
-      knowledgeGraphService.removeEdgesForEntity(req.user._id, 'goal', goal._id).catch(() => null),
+      typeof knowledgeGraphService.removeEdgesForEntity === 'function'
+        ? knowledgeGraphService.removeEdgesForEntity(req.user._id, 'goal', goal._id).catch(() => null)
+        : Promise.resolve(null),
     ])
     return res.json({ success: true, message: 'Goal and its generated learning records were deleted.' })
   } catch (error) {

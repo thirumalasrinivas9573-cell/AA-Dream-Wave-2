@@ -11,8 +11,12 @@ function validateCoreEnv({ fatalInProduction = false } = {}) {
   if (production && (!process.env.AUTH_CHALLENGE_SECRET || process.env.AUTH_CHALLENGE_SECRET.length < 32)) {
     errors.push('AUTH_CHALLENGE_SECRET must contain at least 32 characters in production')
   }
-  if (production && !/^https:\/\//.test(process.env.CLIENT_URL || '')) {
-    errors.push('CLIENT_URL must be an HTTPS origin in production')
+  const clientUrls = String(process.env.CLIENT_URL || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean)
+  if (production && (!clientUrls.length || clientUrls.some((u) => !/^https:\/\//.test(u)))) {
+    errors.push('CLIENT_URL must contain HTTPS origin(s) in production')
   }
   if (process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_WEBHOOK_SECRET) {
     errors.push('STRIPE_WEBHOOK_SECRET is required when Stripe is enabled')

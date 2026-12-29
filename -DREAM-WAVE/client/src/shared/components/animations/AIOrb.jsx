@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
-import { motion, useAnimation } from 'framer-motion'
+import { motion, useAnimation, useReducedMotion } from 'framer-motion'
+
+const colorAlpha = (color, percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`
 
 // ── AI Orb — Premium AI Consciousness Visual ─────────────────────────────────
 // States: idle | thinking | responding | neural
 export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) {
+  const prefersReducedMotion = useReducedMotion()
   const controls = useAnimation()
   const ringCtrl = useAnimation()
   const ring2Ctrl = useAnimation()
@@ -11,6 +14,20 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
   const neuralCtrl = useAnimation()
 
   useEffect(() => {
+    if (prefersReducedMotion) {
+      controls.stop()
+      ringCtrl.stop()
+      ring2Ctrl.stop()
+      glowCtrl.stop()
+      neuralCtrl.stop()
+      controls.set({ scale: 1, rotate: 0 })
+      ringCtrl.set({ scale: 1, opacity: 0.35 })
+      ring2Ctrl.set({ scale: 1, opacity: 0.15 })
+      glowCtrl.set({ opacity: 0.65, scale: 1 })
+      neuralCtrl.set({ opacity: state === 'idle' ? 0 : 0.6 })
+      return
+    }
+
     if (state === 'idle') {
       // Breathing effect
       controls.start({
@@ -99,7 +116,7 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
         transition: { duration: 1.0, repeat: Infinity }
       })
     }
-  }, [state, controls, ringCtrl, ring2Ctrl, glowCtrl, neuralCtrl])
+  }, [state, prefersReducedMotion, controls, ringCtrl, ring2Ctrl, glowCtrl, neuralCtrl])
 
   const s = size
 
@@ -109,7 +126,7 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
       <motion.div animate={glowCtrl} style={{
         position: 'absolute', inset: -6,
         borderRadius: '50%',
-        background: `radial-gradient(circle, ${color}50 0%, transparent 70%)`,
+        background: `radial-gradient(circle, ${colorAlpha(color, 31)} 0%, transparent 70%)`,
         filter: `blur(${s * 0.18}px)`,
         pointerEvents: 'none',
       }} />
@@ -124,7 +141,7 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
       <motion.div animate={ring2Ctrl} style={{
         position: 'absolute', inset: -16,
         borderRadius: '50%',
-        border: `1px solid ${color}55`,
+        border: `1px solid ${colorAlpha(color, 33)}`,
         pointerEvents: 'none',
       }} />
       {/* Neural sparks — small rotating dots (visible when thinking/responding) */}
@@ -136,11 +153,11 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
       }}>
         {[0, 60, 120, 180, 240, 300].map((deg, i) => (
           <motion.div key={i}
-            animate={state === 'thinking' || state === 'responding' || state === 'neural'
+            animate={!prefersReducedMotion && (state === 'thinking' || state === 'responding' || state === 'neural')
               ? { rotate: [deg, deg + 360], opacity: [0.3, 1, 0.3] }
-              : { opacity: 0 }
+              : { opacity: prefersReducedMotion && state !== 'idle' ? 0.5 : 0 }
             }
-            transition={{ duration: 2 + i * 0.3, repeat: Infinity, delay: i * 0.15 }}
+            transition={prefersReducedMotion ? { duration: 0 } : { duration: 2 + i * 0.3, repeat: Infinity, delay: i * 0.15 }}
             style={{
               position: 'absolute',
               top: '50%', left: '50%',
@@ -158,16 +175,16 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
       <motion.div animate={controls} style={{
         width: s, height: s,
         borderRadius: '50%',
-        background: `radial-gradient(circle at 35% 35%, ${color}ff, ${color}99 60%, ${color}55)`,
-        boxShadow: `0 0 ${s * 0.4}px ${color}66, 0 0 ${s * 0.8}px ${color}33, inset 0 1px 0 rgba(255,255,255,0.35)`,
+        background: `radial-gradient(circle at 35% 35%, ${color}, ${colorAlpha(color, 60)} 60%, ${colorAlpha(color, 33)})`,
+        boxShadow: `0 0 ${s * 0.4}px ${colorAlpha(color, 40)}, 0 0 ${s * 0.8}px ${colorAlpha(color, 20)}, inset 0 1px 0 rgba(255,255,255,0.35)`,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: s * 0.42,
         position: 'relative', zIndex: 1,
       }}>
         {state === 'thinking' || state === 'neural'
-          ? <ThinkingDots size={s} />
+          ? <ThinkingDots size={s} reducedMotion={prefersReducedMotion} />
           : state === 'responding'
-            ? <NeuralWave size={s} />
+            ? <NeuralWave size={s} reducedMotion={prefersReducedMotion} />
             : <span style={{ filter: 'drop-shadow(0 0 4px rgba(255,255,255,0.6))' }}>🤖</span>
         }
       </motion.div>
@@ -175,14 +192,14 @@ export default function AIOrb({ state = 'idle', size = 56, color = '#8B5CF6' }) 
   )
 }
 
-function ThinkingDots({ size = 56 }) {
+function ThinkingDots({ size = 56, reducedMotion = false }) {
   const dotSize = Math.max(4, size * 0.1)
   return (
     <div style={{ display: 'flex', gap: dotSize * 0.7, alignItems: 'center' }}>
       {[0, 1, 2].map(i => (
         <motion.div key={i}
-          animate={{ y: [0, -(dotSize * 1.2), 0], opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 0.65, delay: i * 0.16, repeat: Infinity }}
+          animate={reducedMotion ? { y: 0, opacity: 0.85 } : { y: [0, -(dotSize * 1.2), 0], opacity: [0.5, 1, 0.5] }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.65, delay: i * 0.16, repeat: Infinity }}
           style={{ width: dotSize, height: dotSize, borderRadius: '50%', background: 'white' }}
         />
       ))}
@@ -190,7 +207,7 @@ function ThinkingDots({ size = 56 }) {
   )
 }
 
-function NeuralWave({ size = 56 }) {
+function NeuralWave({ size = 56, reducedMotion = false }) {
   const barW = Math.max(3, size * 0.07)
   const heights = [0.3, 0.55, 0.8, 1.0, 0.8, 0.55, 0.3]
   const maxH = size * 0.5
@@ -198,8 +215,8 @@ function NeuralWave({ size = 56 }) {
     <div style={{ display: 'flex', gap: barW * 0.55, alignItems: 'center' }}>
       {heights.map((h, i) => (
         <motion.div key={i}
-          animate={{ scaleY: [h, h * 1.6, h], opacity: [0.6, 1, 0.6] }}
-          transition={{ duration: 0.5, delay: i * 0.07, repeat: Infinity, ease: 'easeInOut' }}
+          animate={reducedMotion ? { scaleY: h, opacity: 0.85 } : { scaleY: [h, h * 1.6, h], opacity: [0.6, 1, 0.6] }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.5, delay: i * 0.07, repeat: Infinity, ease: 'easeInOut' }}
           style={{
             width: barW, height: maxH * h,
             borderRadius: barW,

@@ -39,10 +39,10 @@ export function AchievementBanner({ achievement, onClose }) {
       style={{
         position: 'fixed', top: 20, left: '50%', transform: 'translateX(-50%)',
         zIndex: 9998, maxWidth: 400, width: 'calc(100% - 40px)',
-        background: 'linear-gradient(135deg, rgba(17,24,39,0.98), rgba(30,20,50,0.98))',
-        border: '1px solid rgba(139,92,246,0.5)',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-strong)',
         borderRadius: 16,
-        boxShadow: '0 20px 60px rgba(0,0,0,0.7), 0 0 40px rgba(139,92,246,0.25)',
+        boxShadow: 'var(--shadow-lg)',
         overflow: 'hidden',
         backdropFilter: 'blur(20px)',
       }}
@@ -53,7 +53,7 @@ export function AchievementBanner({ achievement, onClose }) {
         animate={{ x: '100%' }}
         transition={{ duration: 1.2, delay: 0.2 }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2,
-          background: 'linear-gradient(90deg, transparent, #8B5CF6, #C084FC, transparent)' }}
+          background: 'linear-gradient(90deg, transparent, var(--primary), var(--secondary), transparent)' }}
       />
       <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: 14 }}>
         <motion.div
@@ -62,22 +62,22 @@ export function AchievementBanner({ achievement, onClose }) {
           transition={{ type: 'spring', stiffness: 500, damping: 20, delay: 0.15 }}
           style={{
             width: 52, height: 52, borderRadius: 14,
-            background: `linear-gradient(135deg, ${achievement.color || '#8B5CF6'}, ${achievement.color2 || '#C084FC'})`,
+            background: `linear-gradient(135deg, ${achievement.color || 'var(--primary)'}, ${achievement.color2 || 'var(--secondary)'})`,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: '1.6rem', flexShrink: 0,
-            boxShadow: `0 8px 24px ${achievement.color || '#8B5CF6'}44`,
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           {achievement.icon || '🏆'}
         </motion.div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#8B5CF6', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 2 }}>
+          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--primary-text)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 2 }}>
             🏆 Achievement Unlocked!
           </div>
-          <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#F8FAFC', marginBottom: 1 }}>
+          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-heading)', marginBottom: 1 }}>
             {achievement.title}
           </div>
-          <div style={{ fontSize: '0.78rem', color: '#94A3B8' }}>{achievement.description}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-body)' }}>{achievement.description}</div>
         </div>
         {achievement.xp && (
           <motion.div
@@ -85,16 +85,16 @@ export function AchievementBanner({ achievement, onClose }) {
             animate={{ scale: 1 }}
             transition={{ type: 'spring', delay: 0.3 }}
             style={{
-              background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.3)',
+              background: 'var(--primary-soft)', border: '1px solid var(--border-purple)',
               borderRadius: 999, padding: '4px 12px',
-              fontWeight: 800, fontSize: '0.85rem', color: '#C084FC', flexShrink: 0,
+              fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary-text)', flexShrink: 0,
             }}
           >
             +{achievement.xp} XP
           </motion.div>
         )}
-        <button onClick={onClose} style={{
-          background: 'none', border: 'none', color: '#64748B', cursor: 'pointer',
+        <button onClick={onClose} aria-label="Dismiss achievement" style={{
+          background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer',
           fontSize: '1.1rem', padding: 4, flexShrink: 0, lineHeight: 1,
         }}>×</button>
       </div>
@@ -105,7 +105,7 @@ export function AchievementBanner({ achievement, onClose }) {
         transition={{ duration: 4.5, ease: 'linear' }}
         style={{
           height: 3,
-          background: `linear-gradient(90deg, ${achievement.color || '#8B5CF6'}, ${achievement.color2 || '#C084FC'})`,
+          background: `linear-gradient(90deg, ${achievement.color || 'var(--primary)'}, ${achievement.color2 || 'var(--secondary)'})`,
           transformOrigin: 'left',
         }}
       />
@@ -138,17 +138,17 @@ export function TaskCompleteCelebration({ type = 'learn', title = '', onDone }) 
         position: 'fixed', inset: 0,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         zIndex: 9997,
-        background: 'rgba(0,0,0,0.5)',
+        background: 'var(--overlay-backdrop)',
         backdropFilter: 'blur(4px)',
       }}
       onClick={onDone}
     >
       <div style={{
-        background: 'linear-gradient(135deg, rgba(17,24,39,0.99), rgba(25,15,45,0.99))',
-        border: `1px solid ${meta.color}44`,
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-strong)',
         borderRadius: 24, padding: '40px 48px',
         textAlign: 'center', maxWidth: 360,
-        boxShadow: `0 32px 80px rgba(0,0,0,0.8), 0 0 60px ${meta.color}22`,
+        boxShadow: 'var(--shadow-lg)',
       }}>
         <motion.div
           animate={{ scale: [1, 1.25, 1], rotate: [0, 10, -10, 0] }}
@@ -162,11 +162,11 @@ export function TaskCompleteCelebration({ type = 'learn', title = '', onDone }) 
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25 }}
         >
-          <div style={{ fontWeight: 900, fontSize: '1.5rem', color: meta.color, marginBottom: 6 }}>
+          <div style={{ fontWeight: 700, fontSize: '1.5rem', color: 'var(--text-heading)', marginBottom: 6 }}>
             {meta.label}
           </div>
           {title && (
-            <div style={{ fontSize: '0.9rem', color: '#94A3B8', marginBottom: 16, lineHeight: 1.5 }}>
+            <div style={{ fontSize: '0.9rem', color: 'var(--text-body)', marginBottom: 16, lineHeight: 1.5 }}>
               {title}
             </div>
           )}
@@ -254,7 +254,7 @@ export function StreakFlame({ streak = 0, size = 40 }) {
 }
 
 // ── XP Progress Ring ──────────────────────────────────────────────────────────
-export function XPRing({ xp = 0, level = 1, size = 72, color = '#8B5CF6' }) {
+export function XPRing({ xp = 0, level = 1, size = 72, color = 'var(--primary)' }) {
   const xpPerLevel = 100
   const progress = (xp % xpPerLevel) / xpPerLevel
   const circumference = 2 * Math.PI * (size / 2 - 5)
@@ -265,7 +265,7 @@ export function XPRing({ xp = 0, level = 1, size = 72, color = '#8B5CF6' }) {
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         {/* Track */}
         <circle cx={size / 2} cy={size / 2} r={size / 2 - 5}
-          fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth={4} />
+          fill="none" stroke="var(--border-subtle)" strokeWidth={4} />
         {/* Progress */}
         <motion.circle
           cx={size / 2} cy={size / 2} r={size / 2 - 5}
@@ -275,15 +275,15 @@ export function XPRing({ xp = 0, level = 1, size = 72, color = '#8B5CF6' }) {
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: circumference - strokeDash }}
           transition={{ duration: 1.2, ease: 'easeOut' }}
-          style={{ filter: `drop-shadow(0 0 6px ${color})` }}
+          style={{ filter: `drop-shadow(0 0 6px color-mix(in srgb, ${color} 50%, transparent))` }}
         />
       </svg>
       <div style={{
         position: 'absolute', inset: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
       }}>
-        <span style={{ fontWeight: 900, fontSize: size * 0.24, color, lineHeight: 1 }}>{level}</span>
-        <span style={{ fontSize: size * 0.14, color: '#64748B', fontWeight: 600 }}>LVL</span>
+        <span style={{ fontWeight: 700, fontSize: size * 0.24, color: 'var(--primary-text)', lineHeight: 1 }}>{level}</span>
+        <span style={{ fontSize: size * 0.14, color: 'var(--text-muted)', fontWeight: 600 }}>LVL</span>
       </div>
     </div>
   )

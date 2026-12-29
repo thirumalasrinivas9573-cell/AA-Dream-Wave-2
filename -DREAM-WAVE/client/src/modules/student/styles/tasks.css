@@ -57,7 +57,7 @@
 .task-card:hover { transform:translateY(-1px);border-color:rgba(139,92,246,.38); }
 .task-card--completed { opacity:.72; }
 .task-card--archived { opacity:.54; }
-.task-check { width:23px;height:23px;display:grid;place-items:center;flex:0 0 auto;margin-top:1px;color:white;border:2px solid rgba(148,163,184,.4);border-radius:7px;background:transparent;cursor:pointer;font-weight:800; }
+.task-check { width:23px;height:23px;display:grid;place-items:center;flex:0 0 auto;margin-top:1px;color:white;border:2px solid rgba(148,163,184,.4);border-radius:7px;background:transparent;cursor:pointer;font-weight:700; }
 .task-check.is-done { border-color:#10b981;background:#10b981; }
 .task-card__content { min-width:0;flex:1; }
 .task-card header { align-items:flex-start;gap:8px; }
@@ -125,12 +125,8 @@
 .task-chart span { width:min(22px,80%);min-height:5px;border-radius:5px 5px 2px 2px;background:linear-gradient(#a855f7,#4f46e5); }
 .task-chart--study span { background:linear-gradient(#34d399,#059669); }
 .task-chart small { color:var(--text-muted);font-size:.58rem; }
-.task-analytics__completion { display:grid;place-items:center; }
-.task-analytics__completion > div { width:110px;height:110px;display:grid;place-content:center;border-radius:50%;background:radial-gradient(circle closest-side,#12121d 77%,transparent 78% 99%),conic-gradient(#10b981 var(--task-rate),rgba(255,255,255,.06) 0);text-align:center; }
-.task-analytics__completion strong,.task-analytics__completion span { display:block; }
-.task-analytics__completion strong { color:#34d399;font-size:1.3rem; }
-.task-analytics__completion span { color:var(--text-muted);font-size:.62rem; }
-.task-analytics__completion p { margin:8px 0 0;font-size:.67rem; }
+.task-analytics__completion { display:grid;place-items:center;text-align:center; }
+.task-analytics__completion p { margin:8px 0 0;font-size:.7rem;color:var(--text-muted); }
 .task-trend { gap:8px;margin-top:11px; }
 .task-trend > span { width:72px;color:var(--text-muted);font-size:.62rem;text-transform:capitalize; }
 .task-trend > div { height:6px;overflow:hidden;flex:1;border-radius:999px;background:rgba(255,255,255,.06); }

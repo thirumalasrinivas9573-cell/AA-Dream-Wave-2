@@ -23,16 +23,22 @@ export default function NeuralBg({ nodeCount = 55, color = '#8B5CF6', opacity = 
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     let W = 0, H = 0
+    const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    let reducedMotion = Boolean(motionQuery?.matches)
+
+    const stopLoop = () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = null
+      }
+    }
 
     const resize = () => {
       W = canvas.width  = canvas.offsetWidth
       H = canvas.height = canvas.offsetHeight
       if (nodes.current.length === 0) initNodes(W, H)
+      if (reducedMotion && !document.hidden) drawFrame(false)
     }
-    resize()
-
-    const ro = new ResizeObserver(resize)
-    ro.observe(canvas)
 
     const onMouse = (e) => {
       const rect = canvas.getBoundingClientRect()
@@ -49,17 +55,19 @@ export default function NeuralBg({ nodeCount = 55, color = '#8B5CF6', opacity = 
     }
     const [r, g, b] = h2r(color)
 
-    const draw = () => {
+    const drawFrame = (advance = true) => {
       ctx.clearRect(0, 0, W, H)
       const nd = nodes.current
       const mx = mouse.current.x
       const my = mouse.current.y
 
       // Update positions
-      for (const n of nd) {
-        n.x += n.vx; n.y += n.vy
-        if (n.x < 0 || n.x > W) n.vx *= -1
-        if (n.y < 0 || n.y > H) n.vy *= -1
+      if (advance) {
+        for (const n of nd) {
+          n.x += n.vx; n.y += n.vy
+          if (n.x < 0 || n.x > W) n.vx *= -1
+          if (n.y < 0 || n.y > H) n.vy *= -1
+        }
       }
 
       // Draw connections
@@ -115,14 +123,50 @@ export default function NeuralBg({ nodeCount = 55, color = '#8B5CF6', opacity = 
           ctx.fill()
         }
       }
-
-      frameRef.current = requestAnimationFrame(draw)
     }
 
-    frameRef.current = requestAnimationFrame(draw)
+    const tick = () => {
+      if (reducedMotion || document.hidden) {
+        frameRef.current = null
+        return
+      }
+      drawFrame(true)
+      frameRef.current = requestAnimationFrame(tick)
+    }
+
+    const startOrPause = () => {
+      if (document.hidden) {
+        stopLoop()
+        return
+      }
+      if (reducedMotion) {
+        stopLoop()
+        drawFrame(false)
+        return
+      }
+      if (frameRef.current === null) {
+        frameRef.current = requestAnimationFrame(tick)
+      }
+    }
+
+    const handleVisibility = () => startOrPause()
+    const handleMotionChange = (e) => {
+      reducedMotion = e.matches
+      startOrPause()
+    }
+
+    resize()
+    const ro = new ResizeObserver(resize)
+    ro.observe(canvas)
+
+    document.addEventListener('visibilitychange', handleVisibility)
+    motionQuery?.addEventListener?.('change', handleMotionChange)
+    startOrPause()
 
     return () => {
-      cancelAnimationFrame(frameRef.current)
+      stopLoop()
+      document.removeEventListener('visibilitychange', handleVisibility)
+      motionQuery?.removeEventListener?.('change', handleMotionChange)
       ro.disconnect()
       canvas.parentElement?.removeEventListener('mousemove', onMouse)
       canvas.parentElement?.removeEventListener('mouseleave', onLeave)

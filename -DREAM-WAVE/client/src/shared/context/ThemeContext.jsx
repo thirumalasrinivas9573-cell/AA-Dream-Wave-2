@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import { profileApi } from '../services/api'
 
 export const STITCH_THEMES = [
-  { id: 'delulu-daylight', name: 'Delulu Daylight', mode: 'light', icon: 'wb_sunny', desc: 'Luminous Sky White' },
-  { id: 'barely-working', name: 'Barely Working', mode: 'dark', icon: 'nightlight', desc: 'Restful Dark Slate' },
-  { id: 'green-flag-energy', name: 'Green Flag Energy', mode: 'light', icon: 'eco', desc: 'Sunlit Bio-Mint' },
-  { id: 'midnight-intelligence', name: 'Midnight Intelligence', mode: 'dark', icon: 'terminal', desc: 'Command Deck Dark' },
+  { id: 'delulu-daylight', name: 'Delulu Daylight', mode: 'light', icon: 'wb_sunny', desc: 'Luminous Sky White', metaColor: '#f6f9ff' },
+  { id: 'barely-working', name: 'Barely Working', mode: 'dark', icon: 'nightlight', desc: 'Restful Dark Slate', metaColor: '#161920' },
+  { id: 'green-flag-energy', name: 'Green Flag Energy', mode: 'light', icon: 'eco', desc: 'Sunlit Bio-Mint', metaColor: '#ecfcf7' },
+  { id: 'midnight-intelligence', name: 'Midnight Intelligence', mode: 'dark', icon: 'terminal', desc: 'Command Deck Dark', metaColor: '#0f172a' },
 ]
 
 const THEME_STORAGE_KEY = 'dreamwave_theme'
@@ -45,13 +45,13 @@ export function ThemeProvider({ children }) {
     if (themeObj.mode === 'dark') {
       root.classList.add('dark')
       root.style.colorScheme = 'dark'
-      const meta = document.querySelector('meta[name="theme-color"]')
-      if (meta) meta.setAttribute('content', '#0A1325')
     } else {
       root.classList.remove('dark')
       root.style.colorScheme = 'light'
-      const meta = document.querySelector('meta[name="theme-color"]')
-      if (meta) meta.setAttribute('content', '#2F8FDD')
+    }
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta && themeObj.metaColor) {
+      meta.setAttribute('content', themeObj.metaColor)
     }
   }, [])
 
@@ -87,19 +87,19 @@ export function ThemeProvider({ children }) {
     applyThemeToDOM(stitchTheme)
   }, [stitchTheme, applyThemeToDOM])
 
+  const contextValue = useMemo(() => ({
+    stitchTheme,
+    themePreference: stitchTheme,
+    resolvedTheme: currentThemeObj.mode,
+    isDark,
+    setStitchTheme,
+    setThemePreference: setStitchTheme,
+    toggleTheme,
+    themes: STITCH_THEMES,
+  }), [stitchTheme, currentThemeObj.mode, isDark, setStitchTheme, toggleTheme])
+
   return (
-    <ThemeContext.Provider
-      value={{
-        stitchTheme,
-        themePreference: stitchTheme,
-        resolvedTheme: currentThemeObj.mode,
-        isDark,
-        setStitchTheme,
-        setThemePreference: setStitchTheme,
-        toggleTheme,
-        themes: STITCH_THEMES,
-      }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   )

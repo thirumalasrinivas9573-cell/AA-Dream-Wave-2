@@ -41,13 +41,13 @@ router.post('/recommendations/:fingerprint/dismiss', auth, requireStudent, contr
 router.post('/recommendations/:fingerprint/feedback', auth, requireStudent, controller.feedbackRecommendation)
 
 // Unified AI Brain (V4) — extends intelligence; does not replace mentor/agent
-router.post('/brain/ask', auth, controller.brainAsk)
-router.get('/brain/context', auth, controller.brainContext)
+router.post('/brain/ask', auth, requireStudent, controller.brainAsk)
+router.get('/brain/context', auth, requireStudent, controller.brainContext)
 router.get('/brain/summary', auth, requireStudent, controller.brainSummary)
 router.get('/brain/weekly', auth, requireStudent, controller.brainWeekly)
 router.get('/brain/search', auth, requireStudent, controller.brainSearch)
 router.post('/brain/search', auth, requireStudent, controller.brainSearch)
-router.get('/brain/metrics', auth, controller.brainMetrics)
+router.get('/brain/metrics', auth, requireStudent, controller.brainMetrics)
 
 // Personal AI Operating Layer (V4 P3)
 router.get('/personal', auth, requireStudent, controller.personalHome)

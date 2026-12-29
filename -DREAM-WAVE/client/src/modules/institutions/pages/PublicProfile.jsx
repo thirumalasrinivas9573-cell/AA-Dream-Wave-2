@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { institutionApi, interactionApi } from '@shared/services/api'
 import { useAuth } from '@shared/context/AuthContext'
+import { EmptyState, ErrorState } from '@shared/components/ui'
 import PublicProfileActions from '@shared/components/portal/PublicProfileActions'
 import SeoHead from '../components/SeoHead'
 import { TYPE_LABEL } from '../components/InstitutionCard'
@@ -10,21 +11,46 @@ export default function InstitutionPublicProfile() {
   const { slug } = useParams()
   const { user } = useAuth()
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [error, setError] = useState('')
   const [insights, setInsights] = useState(null)
   const [tab, setTab] = useState('about')
   const [applyMsg, setApplyMsg] = useState('')
   const [contact, setContact] = useState({ name: '', email: '', phone: '', subject: '', message: '' })
   const [contactMsg, setContactMsg] = useState('')
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true)
+    setError('')
+    setNotFound(false)
     setData(null)
     institutionApi.publicProfile(slug)
-      .then((r) => setData(r.data))
-      .catch(() => setData(null))
+      .then((r) => {
+        if (!r.data?.institution) {
+          setNotFound(true)
+          setData(null)
+        } else {
+          setData(r.data)
+        }
+      })
+      .catch((err) => {
+        setData(null)
+        if (err?.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError(err?.userMessage || err?.response?.data?.message || 'Could not load institution profile.')
+        }
+      })
+      .finally(() => setLoading(false))
     institutionApi.publicInsights(slug)
       .then((r) => setInsights(r.data.insights))
       .catch(() => setInsights(null))
   }, [slug])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const track = (type) => {
     institutionApi.publicTrack(slug, type).catch(() => {})
@@ -62,8 +88,32 @@ export default function InstitutionPublicProfile() {
     }
   }
 
-  if (!data) {
+  if (loading) {
     return <div style={{ padding: 40, color: '#64748B', minHeight: '60vh' }}>Loading institution profile…</div>
+  }
+
+  if (notFound) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <EmptyState
+            title="Institution not found"
+            message="We could not find a public institution profile at this address."
+            action={<Link to="/institutions" className="btn btn-primary">Browse Institutions</Link>}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !data) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <ErrorState title="Unable to load institution profile" message={error} onRetry={load} />
+        </div>
+      </div>
+    )
   }
 
   const i = data.institution

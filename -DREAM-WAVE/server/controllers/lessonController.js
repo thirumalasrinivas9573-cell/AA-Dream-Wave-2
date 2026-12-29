@@ -1,6 +1,7 @@
 const { generateLesson } = require('../services/aiLessonService')
 const { generateVideoScript: generateVideoScriptService } = require('../services/aiLessonService')
 const cache = require('../services/responseCache')
+const { sendAiError } = require('../utils/aiError')
 
 // POST /api/lesson/generate
 exports.generateLesson = async (req, res) => {
@@ -8,17 +9,19 @@ exports.generateLesson = async (req, res) => {
     const { topic, category = 'General', difficulty = 'Beginner', context = '' } = req.body
     if (!topic?.trim()) return res.status(400).json({ success: false, message: 'Topic is required.' })
 
-    const cacheKey = cache.makeKey('lesson', topic, category, difficulty)
+    const normalizedContext = String(context || '').trim()
+    const cacheKey = cache.makeKey('lesson', topic.trim(), category, difficulty, normalizedContext)
     const cached = cache.get(cacheKey)
     if (cached) return res.json({ success: true, lesson: cached, cached: true })
 
-    const lesson = await generateLesson(topic.trim(), category, difficulty, context)
-    cache.set(cacheKey, lesson)
+    const lesson = await generateLesson(topic.trim(), category, difficulty, normalizedContext)
+    if (lesson && Array.isArray(lesson.scenes) && lesson.scenes.length > 0) {
+      cache.set(cacheKey, lesson)
+    }
 
     res.json({ success: true, lesson })
   } catch (err) {
-    console.error('[lessonController]', err.message)
-    res.status(500).json({ success: false, message: 'Failed to generate lesson.', error: err.message })
+    return sendAiError(res, err, 'lessonController.generateLesson')
   }
 }
 
@@ -28,17 +31,18 @@ exports.generateVideoScript = async (req, res) => {
     const { topic, category = 'General', difficulty = 'Beginner' } = req.body
     if (!topic?.trim()) return res.status(400).json({ success: false, message: 'Topic is required.' })
 
-    const cacheKey = cache.makeKey('video-script', topic, category, difficulty)
+    const cacheKey = cache.makeKey('video-script', topic.trim(), category, difficulty)
     const cached = cache.get(cacheKey)
     if (cached) return res.json({ success: true, script: cached, cached: true })
 
     const script = await generateVideoScriptService(topic.trim(), category, difficulty)
-    cache.set(cacheKey, script)
+    if (script && Array.isArray(script.scenes) && script.scenes.length > 0) {
+      cache.set(cacheKey, script)
+    }
 
     res.json({ success: true, script })
   } catch (err) {
-    console.error('[lessonController/videoScript]', err.message)
-    res.status(500).json({ success: false, message: 'Failed to generate video script.', error: err.message })
+    return sendAiError(res, err, 'lessonController.generateVideoScript')
   }
 }
 

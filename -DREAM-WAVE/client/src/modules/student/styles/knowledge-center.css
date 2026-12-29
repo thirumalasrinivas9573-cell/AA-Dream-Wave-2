@@ -16,20 +16,20 @@
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #8C7AE6;
+  color: var(--primary);
   font-weight: 700;
 }
 
 .dw-kc__hero h1 {
   margin: 0 0 6px;
   font-size: clamp(1.5rem, 2.4vw, 2rem);
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-kc__hero p,
 .dw-kc__muted,
 .dw-kc__panel small {
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-kc__hero-actions {
@@ -41,21 +41,21 @@
 .dw-kc__panel {
   padding: 14px 16px;
   border-radius: 14px;
-  border: 1px solid rgba(139, 132, 163, 0.2);
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgba(140, 122, 230, 0.08);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .dw-kc__panel h2 {
   margin: 0 0 10px;
   font-size: 1.05rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-kc__panel h3 {
   margin: 0 0 6px;
   font-size: 0.9rem;
-  color: #3A3153;
+  color: var(--text-heading);
 }
 
 .dw-kc__search {
@@ -71,9 +71,9 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(139, 132, 163, 0.22);
-  background: #F8F6FC;
-  color: #3A3153;
+  border: 1px solid var(--border-input, var(--border-subtle));
+  background: var(--bg-input, var(--bg-surface-elevated));
+  color: var(--text-heading);
 }
 
 .dw-kc__grid {
@@ -97,7 +97,7 @@
   padding-left: 1.1rem;
   display: grid;
   gap: 6px;
-  color: #5D5477;
+  color: var(--text-body);
 }
 
 .dw-kc__type {
@@ -106,7 +106,7 @@
   font-size: 0.7rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #8C7AE6;
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -122,15 +122,15 @@
   gap: 2px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(139, 132, 163, 0.16);
-  background: #F3EEFA;
-  color: #3A3153;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-heading);
   cursor: pointer;
 }
 
 .dw-kc__edges button:hover,
 .dw-kc__edges button:focus-visible {
-  border-color: rgba(140, 122, 230, 0.45);
+  border-color: var(--border-focus);
 }
 
 .dw-kc__explain,
@@ -138,9 +138,9 @@
   margin-top: 12px;
   padding: 12px;
   border-radius: 10px;
-  border: 1px solid rgba(140, 122, 230, 0.25);
-  background: rgba(140, 122, 230, 0.08);
-  color: #3A3153;
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border-subtle));
+  background: var(--primary-soft);
+  color: var(--text-heading);
 }
 
 .dw-kc__chain {
@@ -163,7 +163,7 @@
 .dw-kc input:focus-visible,
 .dw-kc textarea:focus-visible,
 .dw-kc a:focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.7);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 

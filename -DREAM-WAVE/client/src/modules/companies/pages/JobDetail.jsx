@@ -1,18 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { companyApi, interactionApi } from '@shared/services/api'
 import { useAuth } from '@shared/context/AuthContext'
+import { EmptyState, ErrorState } from '@shared/components/ui'
 import SeoHead from '../components/SeoHead'
 
 export default function PublicJobDetail() {
   const { jobId } = useParams()
   const { user } = useAuth()
   const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+  const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
 
-  useEffect(() => {
-    companyApi.publicJob(jobId).then((r) => setData(r.data)).catch(() => setData(null))
+  const load = useCallback(() => {
+    setLoading(true)
+    setError('')
+    setNotFound(false)
+    companyApi
+      .publicJob(jobId)
+      .then((r) => {
+        if (!r.data?.job || !r.data?.company) {
+          setNotFound(true)
+          setData(null)
+        } else {
+          setData(r.data)
+        }
+      })
+      .catch((err) => {
+        setData(null)
+        if (err?.response?.status === 404) {
+          setNotFound(true)
+        } else {
+          setError(err?.userMessage || err?.response?.data?.message || 'Could not load job details.')
+        }
+      })
+      .finally(() => setLoading(false))
   }, [jobId])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const apply = async () => {
     if (!user) { window.location.href = '/student/login'; return }
@@ -34,7 +63,29 @@ export default function PublicJobDetail() {
     }
   }
 
-  if (!data) return <div style={{ padding: 40, color: '#64748B' }}>Loading job…</div>
+  if (loading) return <div style={{ padding: 40, color: '#64748B' }}>Loading job…</div>
+  if (notFound) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <EmptyState
+            title="Job not found"
+            message="This job posting may have closed or been removed."
+            action={<Link to="/companies" className="btn btn-primary">Browse Companies</Link>}
+          />
+        </div>
+      </div>
+    )
+  }
+  if (error || !data) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#F8FAFC', color: '#0F172A', padding: '40px 16px' }}>
+        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+          <ErrorState title="Unable to load job" message={error} onRetry={load} />
+        </div>
+      </div>
+    )
+  }
   const j = data.job
   const c = data.company
 

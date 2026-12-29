@@ -1,10 +1,10 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import PortalLoginForm from '@shared/components/auth/PortalLoginForm'
 import { setSelectedPortal } from '@shared/auth/portalSession'
 import '../styles/institution.css'
 
 /**
- * Institution / College login — Orange box theme on deep blue background.
+ * Institution / College login — Institution blue accent theme.
  */
 export default function InstitutionLogin() {
   useEffect(() => {
@@ -16,8 +16,8 @@ export default function InstitutionLogin() {
       portal="institution"
       portalLabel="College / Institution Portal"
       icon="🏛️"
-      accent="#F97316"
-      accentLight="#FB923C"
+      accent="#2563EB"
+      accentLight="#60A5FA"
       signupPath="/institution/signup"
       cssClass="institution-module"
     />
